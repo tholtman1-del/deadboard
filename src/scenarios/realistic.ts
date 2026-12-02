@@ -45,9 +45,9 @@ function smokeTest() {
       author: 'DEADBOARD Academy',
       difficulty: 3,
       description:
-        'A 5V protected rail with a fuse (F1) and 1N4007 series diode (D1). The fuse is blown and the rail is dead. Use Bench OCP (100 mA) + Thermal IR or Multimeter Diode/Ω mode before replacing the fuse!',
+        'A 5V protected rail with a fuse (F1) and 1N4007 series diode (D1). The fuse is blown and the rail is dead. Before replacing the fuse, set the supply\'s current limit to 100 mA (on the bench supply card, or Bench → Current limit) and use Thermal IR, or the multimeter\'s Diode/Ω mode.',
       hints: [
-        'Enable Current Limit (100 mA) or turn Power OFF and check Ω from TP1 (VRAIL) to TP2 (GND). Flip to the back to spot the short.',
+        'Set the supply\'s current limit to 100 mA before powering on, or turn Power OFF and check Ω from TP1 (VRAIL) to TP2 (GND). Flip to the back to spot the short.',
         'Switch the multimeter to Diode Mode (•◄|) with Power OFF and probe across D1: a silicon diode should drop ~0.70 V from Anode to Cathode (band end).',
         'Wick the short blob on the back, flip D1 180° to match the silkscreen K bar, and solder a fresh 0.5 A fuse at F1.',
       ],

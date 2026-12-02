@@ -2542,7 +2542,7 @@ export class PcbApp {
             this.toast(`${c.ref} ${r.overMsg ?? t('overloaded and burned out!')}`, 'danger');
           }
         } else if (!silentOverloads && c.kind === 'battery' && r && r.i > 5) {
-          this.toast(t('Short circuit on {ref} ({amps} A)! Turn Power OFF or enable PSU OCP 100 mA.', { ref: c.ref, amps: r.i.toFixed(1) }), 'danger');
+          this.toast(t('Short circuit on {ref} ({amps} A)! Turn Power OFF or set the supply\'s current limit to 100 mA.', { ref: c.ref, amps: r.i.toFixed(1) }), 'danger');
         }
       }
       if (anyBlew) {
