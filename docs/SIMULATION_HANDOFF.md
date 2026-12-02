@@ -1,4 +1,4 @@
-# DEADBOARD — handoff (2026-11-26: start at the first Status bullet; bug-report fixes live at 1f62acb; 2M course map below; analytics: read the data from 11-27)
+# DEADBOARD — handoff (2026-12-02: start at the first Status bullet; GitHub issues round pushed at 6c8ae97; 2M course map below; analytics: read the data from 11-27)
 
 Goal: make DEADBOARD (formerly PCB//FIX) a realistic board-repair trainer, as close to a real bench as possible,
 **universal** (any board, not just the MacBook), with honest provenance for every value.
@@ -7,7 +7,42 @@ No reference hardware is available, so realism is validated against *design inte
 
 ## Status (start here)
 
-- **NEXT SESSION — START HERE (2026-11-26, after the bug-report round).** All pushed and live
+- **NEXT SESSION — START HERE (2026-12-02, after the GitHub issues round).** All pushed (`72d2b2c`,
+  `49a1ef3`, `6c8ae97`); the site picks them up at the next scheduled Pages deploy (daily cron; check
+  `gh run list`). **No open GitHub issues or PRs.** Working tree: `.claude/`,
+  `docs/NEETS_AUDIT_AND_IMPROVEMENTS.md` (untracked on purpose) and **`src/ui/app.ts` = the iOS App
+  Store fix, still uncommitted** (`iosApp` flag from `window.deadboardApp`: mod.io off on iOS for
+  rule 1.2, code mods off for 2.5.2, track lists skip boards the iOS build leaves out). Ask the user
+  whether to commit it (it belongs with the 0.1.0 build in review, see ios/APPSTORE.md).
+  - **#9 / PR #10 (JoelSchell): text is selectable.** Merged as-is (`72d2b2c`): no global
+    `user-select: none`; buttons, tabs, tool dock, canvas, resizers, draggable heads stay
+    unselectable. Follow-up in `49a1ef3`: phones' `.m-hud` / `.m-viewctl` too (with `-webkit-`).
+    Note: Vite adds **no** `-webkit-user-select` prefix, so Safari never had the old global rule.
+  - **#12 (Pofig1sT161): current limit.** The limit row was on the supply card since `e848ccb`, but
+    hidden on phones while the card was collapsed, and boards load powered (`loadScenario` sets
+    `powerOn = true`). `49a1ef3`: phones always show the limit row; Smoke Test description + hint 1
+    and the short-circuit toast say "set the supply's current limit to 100 mA" and where. Their
+    second idea (power one rail with a limit, find the short thermally) already exists as
+    Bench → Supply → Inject 1 V·3 A / 3.3 V·1 A onto the red probe's net; told them.
+  - **#11 (Pofig1sT161): "Easy modding" built (`6c8ae97`).** Overview card **Make a repair problem**
+    on any board with no objectives that is not bundled / demo / generated (`canMakeProblem()`):
+    Easy / Medium / Hard = 1 / 2 / 3 faults (`makeFaults`), `makeProblem()` in app.ts.
+    `src/scenarios/autocheck.ts` `autoObjectives(board, solver)` reads checks off the *working*
+    board: top 4 powered rails (probe = test point > capacitor > resistor whose first pin is on the
+    net; window ±5 % / min ±50 mV; scored by rail name, design voltage match, pad count; never the
+    supply's own net; switch / FB / gate / sense nets skipped) + up to 2 lit LEDs, then keeps only
+    what the bench's own run passes. `ensureBenchSupply` clips a supply onto the input rail when the
+    board has none (boardviews). Solver: SPICE + PWR when `rails().sequenced`, else the current one.
+    Then `generateProblem` (new options `description`, `difficulty`). Matches designer-chosen rails
+    on all 7 demo boards; 0.2–12 s. Tests: `test/autocheck.test.ts` (in `npm test`). Docs: MODDING.md
+    "fastest way" step 2. Russian complete (difficulty buttons «Лёгкий / Средний / Сложный», phones
+    hide the "Difficulty" label, the Russian row overflowed otherwise).
+    **Possible next steps (not asked for yet):** use the BOM / schematic values when a boardview has
+    none (`valueGuessed`), pick fault kinds by difficulty (not only count), let the player see /
+    edit the auto checks in the Author tab before Make.
+  - Replies to all three on GitHub signed "Tibor". The 11-26 to-do list below still stands
+    (Windows iGPU retest, play-through notes, lesson-8 reply draft).
+- **Previous START HERE (2026-11-26, after the bug-report round).** All pushed and live
   (`e848ccb`, `1f62acb`, Pages deploy green). Working tree clean apart from `.claude/` and
   `docs/NEETS_AUDIT_AND_IMPROVEMENTS.md` (still untracked on purpose, see the 11-25 bullet below).
   The 11-25 bullet below is still the to-do list (play-through notes first); this round added:
