@@ -58,6 +58,10 @@ export interface GenerateOptions {
   budgetMs?: number;
   /** Called between solves, so a UI can stay responsive. */
   yieldFn?: () => Promise<void>;
+  /** The problem's description, in place of "a new problem on the board you just fixed". */
+  description?: string;
+  /** Its difficulty (1–5), in place of one from the parent's and the number of faults. */
+  difficulty?: number;
 }
 
 export interface Generated { scenario: Scenario; faults: GenFault[] }
@@ -370,8 +374,8 @@ export async function generateProblem(parent: Scenario, good: Board, opts: Gener
     meta: {
       title: `${t(root.title)} · #${tag}`,
       author: t('DEADBOARD generator'),
-      difficulty: Math.min(5, Math.max(parent.meta.difficulty, n + 1)),
-      description: t('A new problem on the board you just fixed: same checks, {n} fresh fault.|A new problem on the board you just fixed: same checks, {n} fresh faults.', { n }),
+      difficulty: opts.difficulty ?? Math.min(5, Math.max(parent.meta.difficulty, n + 1)),
+      description: opts.description ?? t('A new problem on the board you just fixed: same checks, {n} fresh fault.|A new problem on the board you just fixed: same checks, {n} fresh faults.', { n }),
       hints: [
         t('Start from the failing check and measure outward from it.'),
         ...whereHints(faults),

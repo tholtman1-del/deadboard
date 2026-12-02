@@ -41,6 +41,7 @@ import type { ModNeed } from '../mods/resolve';
 import { writeZip } from '../mods/zip';
 import { builtinScenarios } from '../scenarios/builtin';
 import { generateProblem } from '../scenarios/generate';
+import { autoObjectives } from '../scenarios/autocheck';
 import { Builder } from '../scenarios/builder';
 import { dailyKey, dailyPlan, dailyLevel, makeDaily, msToNextDaily } from '../scenarios/daily';
 import { BOARD_INFO, LEVEL_BANDS, PATH_ORDER, SKILLS, SKILL_GROUPS, boardLevel, levelFromPlayers, shownLevel, learnedSkills, levelBand, newSkillsFor, skillLabel, splitTitle, todayPicks, type BandId, type PickReason, type SkillKey } from '../scenarios/catalog';
@@ -326,6 +327,8 @@ export class PcbApp {
   private revealedFlag: string | null = null;
   /** Faults the next generated problem gets (1–3), and whether one is being generated. */
   private genFaults = 1;
+  /** Difficulty of a problem made from a board without checks (an import): its number of faults. */
+  private makeFaults = 2;
   private generating = false;
   private compSearch = '';
   private showHelp = false;
@@ -2294,6 +2297,62 @@ export class PcbApp {
         </button>
         <button class="btn primary" data-next-board="${i}">${icon('play', 13)}<span>${t('Start next repair')}</span></button>
       </div>`;
+  }
+
+  /**
+   * A board without checks (an imported file, a mod or blank board) that a repair problem can be
+   * made from: its checks are read off the board itself (src/scenarios/autocheck.ts).
+   */
+  private canMakeProblem(): boolean {
+    const s = this.activeScenario;
+    return s.objectives.length === 0 && !s.generated && !this.bundledIds.has(s.id) && !this.demoUrls.has(s) && this.board.components.length > 1;
+  }
+
+  /** Imported board → checks from its rails and lit LEDs → hidden faults that break them (issue #11). */
+  private async makeProblem() {
+    if (this.generating) return;
+    const parent = this.activeScenario;
+    // regulators only work with their models: a board with a power tree is checked on SPICE + PWR
+    const solver: Solver = this.rails().sequenced ? 'spice-power' : this.solver;
+    const big = this.board.components.length > 80;
+    this.generating = true;
+    this.renderMissionTab();
+    this.toast(big ? t('Making a repair problem. On a board this big it can take up to half a minute…') : t('Making a repair problem…'), 'info');
+    await new Promise((r) => setTimeout(r, 30)); // let the bench draw the busy state first
+    let res: Awaited<ReturnType<typeof generateProblem>> = null;
+    let checks = 0;
+    try {
+      const auto = autoObjectives(this.board, solver);
+      if (!auto.ok) {
+        this.toast(auto.reason === 'no-supply'
+          ? t('This board has no supply, and no input rail was found to clip the bench supply on.')
+          : auto.reason === 'overload'
+            ? t('{ref} overloads on this board as it is. Repair the board first: a problem is made from a working board.', { ref: auto.detail ?? '?' })
+            : t('No powered rail or lit LED found to check on this board. Power it up and check that it works first.'), 'warn');
+      } else {
+        checks = auto.objectives.length;
+        res = await generateProblem({ ...parent, objectives: auto.objectives, solver }, auto.board, {
+          solver,
+          faults: this.makeFaults,
+          budgetMs: big ? 30000 : 8000,
+          yieldFn: () => new Promise((r) => setTimeout(r, 0)),
+          description: t('A repair problem made from this board. The test bench checks its rails and LEDs at the values the working board reads; find the hidden faults and repair them.'),
+          difficulty: Math.min(5, this.makeFaults + 1 + (big ? 1 : 0)),
+        });
+        if (!res) this.toast(t('No fault found that shows on the checks of this board. Try another solver, or a board with more parts on its rails.'), 'warn');
+      }
+    } catch (err) {
+      this.toast(t('Could not make a problem: {error}', { error: err instanceof Error ? err.message : String(err) }), 'danger');
+    }
+    this.generating = false;
+    if (this.activeScenario !== parent) return; // the player moved on meanwhile
+    if (!res) { this.renderMissionTab(); return; }
+    const sc = res.scenario, n = res.faults.length;
+    const prev = this.scenarios.findIndex((x) => x.generated?.from === sc.generated!.from);
+    if (prev >= 0) this.scenarios[prev] = sc;
+    else this.scenarios.push(sc);
+    this.loadScenario(sc);
+    this.toast(t('Repair problem ready: {checks} checks on the bench, {n} hidden fault. Export it from the Author tab to share.|Repair problem ready: {checks} checks on the bench, {n} hidden faults. Export it from the Author tab to share.', { n, checks }), 'success');
   }
 
   /** The board passes every check and is the reference design: it can be broken again. */
@@ -5519,6 +5578,20 @@ export class PcbApp {
         </div>
       ` : ''}
 
+      ${this.canMakeProblem() ? `
+        <div class="card gen-card">
+          <div class="card-title"><span class="row">${icon('target', 14)}<span>${t('Make a repair problem')}</span></span></div>
+          <div class="muted">${this.mobile ? t('Hidden faults, checked on this board\'s rails and LEDs.') : t('Turns this board into a repair: the test bench checks its rails and lit LEDs as they read now, then faults are hidden that break them. Start from a working board.')}</div>
+          <div class="gen-row">
+            <span class="sub make-lbl">${t('Difficulty')}</span>
+            <div class="seg" id="make-level">
+              ${[[1, t('Easy')], [2, t('Medium')], [3, t('Hard')]].map(([n, l]) => `<button class="${this.makeFaults === n ? 'on' : ''}" data-make-n="${n}" title="${t('{n} fault|{n} faults', { n: n as number })}">${l}</button>`).join('')}
+            </div>
+            <button class="btn sm primary" id="btn-make" ${this.generating ? 'disabled' : ''}>${icon('play', 12)}<span>${this.generating ? t('Generating…') : t('Make')}</span></button>
+          </div>
+        </div>
+      ` : ''}
+
       <div class="card">
         <div class="card-title">
           <span>${t('Objectives')}</span>
@@ -5570,6 +5643,10 @@ export class PcbApp {
     this.sideBodyEl.querySelector('#btn-look-here')?.addEventListener('click', () => void this.suggestWhereToLook());
     this.sideBodyEl.querySelector('#btn-panel-verify')?.addEventListener('click', () => void this.runVerify());
     this.sideBodyEl.querySelector('#btn-gen')?.addEventListener('click', () => void this.generateNext());
+    this.sideBodyEl.querySelector('#btn-make')?.addEventListener('click', () => void this.makeProblem());
+    this.sideBodyEl.querySelectorAll<HTMLButtonElement>('[data-make-n]').forEach((b) => {
+      b.addEventListener('click', () => { this.makeFaults = Number(b.dataset.makeN); this.renderMissionTab(); });
+    });
     this.sideBodyEl.querySelectorAll<HTMLButtonElement>('[data-gen-n]').forEach((b) => {
       b.addEventListener('click', () => { this.genFaults = Number(b.dataset.genN); this.renderMissionTab(); });
     });

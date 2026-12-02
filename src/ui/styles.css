@@ -739,11 +739,12 @@ button, .btn { user-select: none; }
 .next-body { display: grid; gap: 2px; min-width: 0; }
 .next-t { font-weight: 600; color: var(--text); }
 .next-card > .btn { justify-self: start; }
-.gen-row { display: flex; align-items: center; gap: 8px; }
-.gen-row #btn-gen { margin-left: auto; }
+.gen-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.is-mobile .make-lbl { display: none; } /* phones: the Easy / Medium / Hard buttons say it */
+.gen-row #btn-gen, .gen-row #btn-make { margin-left: auto; }
 .is-mobile .gen-row .seg { height: 40px; }
 .is-mobile .gen-row .seg button { height: 34px; min-width: 40px; font-size: 14px; }
-.is-mobile .gen-row #btn-gen { height: 40px; }
+.is-mobile .gen-row #btn-gen, .is-mobile .gen-row #btn-make { height: 40px; }
 .flag-box { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-bottom: 1px solid var(--border); background: var(--ok-weak); }
 .flag-code {
   font-family: var(--mono);

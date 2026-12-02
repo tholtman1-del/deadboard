@@ -61,7 +61,13 @@ Every board you can open in DEADBOARD can become a mod without touching any file
 
 1. **Get the board on the bench.** Drop a KiCad `.kicad_pcb` file or a boardview `.brd` onto the
    bench. Check that the parts look right and that the board powers up.
-2. **Make it a challenge (optional).** In the **Author** tab:
+2. **Quickest: let DEADBOARD make the problem.** A board without checks shows **Make a repair
+   problem** in the Overview tab. Pick Easy, Medium or Hard (1, 2 or 3 faults) and press **Make**:
+   the test bench takes the board's powered rails and lit LEDs as its checks (at the values the
+   working board reads, ±5 %), then hides faults that break them and locks a flag to the working
+   circuit. A boardview without a supply gets the bench supply on its input rail. Start from a
+   board that works; boards with regulators are checked on Solver: SPICE + PWR. Then go to step 3.
+   **Or build the challenge yourself.** In the **Author** tab:
    - give it a title, your name, a difficulty and a description of the customer's complaint;
    - add **objectives**, the tests a repaired board must pass ("D1 is on when SW1 is pressed",
      "the 3.3 V rail reads 3.2–3.4 V");
