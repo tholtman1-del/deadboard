@@ -69,6 +69,10 @@ async function run() {
   for (const id of TUTORIAL_SCENARIO_IDS) {
     const steps = getTutorialSteps(id);
     assert(steps && steps.length >= 4, `Expected interactive tutorial steps for ${id}`);
+    // The lesson card relies on this order: the last step powers on and runs the tests, the one
+    // before it is the repair, still open on the shipped board (app.ts renderTutorial, "Not repaired yet").
+    const sc = scenarios.find((s) => s.id === id)!;
+    assert(!steps![steps!.length - 2].isDone(tutCheckState(id, sc.board, null)), `${id}: the step before the last must be the repair (not done on the shipped board)`);
   }
 
   // 0. No built-in board ships with copper of two different nets touching. Connectivity trusts net
@@ -101,6 +105,7 @@ async function run() {
     assertEq(after.flag, 'PCB{f1rst_l1ght_s0ld3r_br1dg3d}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 1 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 1: the step before the last is the repair, done once fixed');
   }
 
   // 1b. Cold Joint 101 (Tutorial 2)
@@ -118,6 +123,7 @@ async function run() {
     assertEq(after.flag, 'PCB{c0ld_j01nt_r3fl0w3d_ok}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 2 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 2: the step before the last is the repair, done once fixed');
   }
 
   // 1c. Solder Bridge 101 (Tutorial 3)
@@ -136,6 +142,7 @@ async function run() {
     assertEq(after.flag, 'PCB{s0ld3r_br1dg3_w1ck3d_cl34n}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 3 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 3: the step before the last is the repair, done once fixed');
   }
 
   // 1d. One-Way LED (Tutorial 4)
@@ -153,6 +160,7 @@ async function run() {
     assertEq(after.flag, 'PCB{4n0d3_t0_c4th0d3_fl1pp3d}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 4 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 4: the step before the last is the repair, done once fixed');
   }
 
   // 1e. Resistor & Ohm's Law (Tutorial 5)
@@ -170,6 +178,7 @@ async function run() {
     assertEq(after.flag, 'PCB{0hms_l4w_curr3nt_l1m1t3r}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 5 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 5: the step before the last is the repair, done once fixed');
   }
 
   // 1f. Voltage Divider 101 (Tutorial 6)
@@ -187,6 +196,7 @@ async function run() {
     assertEq(after.flag, 'PCB{v0lt4g3_d1v1d3r_h4lf_r41l}');
     const steps = getTutorialSteps(sc.id)!;
     assert(steps[steps.length - 1].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 6 final step should complete');
+    assert(steps[steps.length - 2].isDone(tutCheckState(sc.id, sc.board, after.flag)), 'Tutorial 6: the step before the last is the repair, done once fixed');
   }
 
   // 1g. Transistor Switch (concept board): Q1 (2N3904, TO-92) planted backwards. It runs on SPICE:

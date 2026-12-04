@@ -337,6 +337,8 @@ const ru: Catalog = {
   "Checks pass, but the circuit is not the reference design — a fault is still hiding in there.": "Проверки пройдены, но схема не совпадает с эталоном — где-то ещё прячется неисправность.",
   "All checks green. The board is alive.": "Все проверки зелёные. Плата ожила.",
   "Bench checks failed — details in the Overview tab.": "Проверка не пройдена — подробности на вкладке «Обзор».",
+  "Not fixed yet: the fault is still on the board. Find it, repair it, then test again.": "Ещё не починено: неисправность всё ещё на плате. Найдите её, устраните и проверьте снова.",
+  "Not fixed yet: find the fault first.": "Ещё не починено: сначала найдите неисправность.",
   "Realistic rework: joints melt, pads lift and parts crack from the actual heat you apply. Watch the Thermal view.": "Реалистичная пайка: соединения плавятся, площадки отслаиваются, а детали трескаются от реального нагрева. Следите за режимом «Тепловизор».",
   "Voltage injection: place the red probe on the shorted rail, then power on. The faulty part heats up — use Thermal view, freeze spray or IPA.": "Подача напряжения: поставьте красный щуп на линию с КЗ и включите питание. Неисправная деталь нагреется — ищите её тепловизором, охлаждающим спреем или спиртом.",
   "Loaded {title} ({parts} parts, {traces} traces)": "Загружено: {title} (деталей: {parts}, дорожек: {traces})",
@@ -455,6 +457,8 @@ const ru: Catalog = {
   "Step complete": "Шаг выполнен",
   "Your turn": "Ваш ход",
   "Locate on board": "Показать на плате",
+  "Not repaired yet: go Back to “{step}”.": "Плата ещё не починена: вернитесь к шагу «{step}».",
+  "Not repaired yet: tap Back.": "Ещё не починено: нажмите «Назад».",
   // ---- App: overview and inspector panels
   "Next step": "Следующий шаг",
   "Next tutorial": "Следующий урок",

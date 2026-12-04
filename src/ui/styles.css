@@ -476,6 +476,7 @@ button, .btn { user-select: none; }
   color: var(--muted);
 }
 .tut-goal-txt { font-size: 12px; line-height: 1.45; color: var(--text); }
+.tut-goal-txt.tut-warn { color: var(--warn); margin-top: 4px; }
 /* "Skip to the board": the first Tab stop, visible only while focused */
 .skip-board { position: fixed; left: -999px; top: 8px; z-index: 70; padding: 6px 10px; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
 .skip-board:focus { left: 8px; }

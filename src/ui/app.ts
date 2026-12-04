@@ -84,7 +84,7 @@ import { shortHash } from '../attempts/record';
 import { attemptScore, loadSkill, saveSkill, setFittedLevels, update as updateSkill, type Skill } from '../scenarios/adaptive';
 import { boardDiff, encodeSnapshot, type BenchSnapshot } from '../snapshot';
 import { BRAND, markSvg } from './logo';
-import { beginnerPrimerHtml, CHALLENGE_TRACK_IDS, lessonDock, TUTORIAL_SCENARIO_IDS, TUTORIAL_TOPICS, getTutorialSteps, isTutorialScenario, nextTutorialScenarioId, type TutorialStep } from './tutorial';
+import { beginnerPrimerHtml, CHALLENGE_TRACK_IDS, lessonDock, TUTORIAL_SCENARIO_IDS, TUTORIAL_TOPICS, getTutorialSteps, isTutorialScenario, nextTutorialScenarioId, type TutorialCheckState, type TutorialStep } from './tutorial';
 import { TOOL_SHORT, TOOL_TIP_PHONE, TouchGestures, splitLead, touchCopy, wantsMobileLayout } from './touch';
 import { cursorStops, describeAt, stepToward } from './boardcursor';
 
@@ -1161,11 +1161,29 @@ export class PcbApp {
     }).observe(root, { childList: true });
   }
 
+  /**
+   * The step's quick action as it applies now: "Turn Power on" with the power already on becomes
+   * "Run tests", the action that is left (players who powered the repaired board on often never
+   * found Run tests in the top bar, attempt data 2026-11-27 → 12-04).
+   */
+  private tutQuick(step: TutorialStep): { id: string; label: string } | null {
+    const qa = step.quickAction;
+    if (!qa) return null;
+    if (qa.id === 'power-on' && this.powerOn) return { id: 'run-verify', label: 'Run tests' };
+    return qa;
+  }
+
   /** A quick action that only picks a tool is noise when that tool is already in hand. */
   private quickShown(step: TutorialStep): boolean {
-    const qa = step.quickAction;
+    const qa = this.tutQuick(step);
     if (!qa) return false;
     return !(qa.id.startsWith('tool-') && this.activeTool === qa.id.slice(5));
+  }
+
+  /** The quick-action button of a lesson card (desktop and phone). */
+  private tutQuickHtml(step: TutorialStep, primary: boolean): string {
+    if (!this.quickShown(step)) return '';
+    return `<button class="btn sm${primary ? ' primary' : ''}" id="tut-quick">${this.esc(this.txt(t(this.tutQuick(step)!.label)))}</button>`;
   }
 
   /** Keeps the lesson's on-board label over its target (CSS px inside the viewport); hidden when off screen. */
@@ -3233,7 +3251,11 @@ export class PcbApp {
       this.celebrate(null);
     } else {
       sfxClick();
-      this.toast(t('Bench checks failed — details in the Overview tab.'), 'warn');
+      // Tests run before any repair (often the big ▶ taken for "start" on a phone) used to read as a
+      // failure, and most of those new players left (attempt data 2026-11-27 → 12-04): say what it means.
+      this.toast(this.moves > 0 ? t('Bench checks failed — details in the Overview tab.')
+        : this.mobile ? t('Not fixed yet: find the fault first.')
+        : t('Not fixed yet: the fault is still on the board. Find it, repair it, then test again.'), 'warn');
     }
     const lesson = lessonMeta(this.activeScenario.id);
     if (lesson && fixed) {
@@ -3247,7 +3269,10 @@ export class PcbApp {
       setTimeout(() => { if (this.showLesson === 'debrief' && !this.showBoards) this.renderModal(); }, 1200); // after the "Board fixed" banner has been seen
     }
     this.activeTab = 'mission';
-    this.panelOpen = true;
+    // on a phone the panel is a sheet over the board: during a lesson, before any repair, the lesson
+    // card stays the guide and the board stays in sight
+    const keepBoard = this.mobile && !fixed && this.moves === 0 && this.tutorialOpen && isTutorialScenario(this.activeScenario.id);
+    if (!keepBoard) this.panelOpen = true;
     this.renderUI();
   }
 
@@ -5242,7 +5267,8 @@ export class PcbApp {
    * Tutorial card on a phone: the step title and a short task (`TutorialStep.phone`) first; the
    * explanation waits behind "Why?" so the card leaves the board visible.
    */
-  private phoneTutorialHtml(step: TutorialStep, idx: number, total: number, tutIdx: number, done: boolean, pct: number, isLast: boolean, nextPrimary: boolean, nextId: string | null): string {
+  private phoneTutorialHtml(step: TutorialStep, idx: number, total: number, tutIdx: number, done: boolean, pct: number, isLast: boolean, nextPrimary: boolean, nextId: string | null,
+    last: { quickHtml: string; repairNote: string; backPrimary: boolean; lastLabel: string }): string {
     const why = this.tutWhy === `${this.activeScenario.id}:${idx}`;
     const task = step.phone ? t(step.phone) : this.txt(t(step.task));
     return `
@@ -5255,16 +5281,16 @@ export class PcbApp {
         <div class="tut-body">
           <div class="tut-title"><span>${this.esc(t(step.title))}</span><span class="row">${done ? `<span class="badge pass">${icon('check', 11)}<span>${t('Done')}</span></span>` : ''}<button class="btn sm ghost ${why ? 'active' : ''}" id="tut-why">${icon('help', 12)}<span>${why ? t('Hide') : t('Why?')}</span></button></span></div>
           ${why ? `<div class="tut-concept">${this.esc(this.txt(t(step.concept)))}</div>` : ''}
-          <div class="tut-goal ${done ? 'done' : ''}"><div class="tut-goal-txt">${this.esc(task)}</div></div>
-          ${step.target || this.quickShown(step) ? `<div class="row wrap">
+          <div class="tut-goal ${done ? 'done' : ''}"><div class="tut-goal-txt">${this.esc(task)}</div>${last.repairNote}</div>
+          ${step.target || last.quickHtml ? `<div class="row wrap">
             ${step.target ? `<button class="btn sm" id="tut-focus">${icon('target', 12)}<span>${t('Locate')}</span></button>` : ''}
-            ${this.quickShown(step) ? `<button class="btn sm" id="tut-quick">${this.esc(this.txt(t(step.quickAction!.label)))}</button>` : ''}
+            ${last.quickHtml}
           </div>` : ''}
         </div>
         <div class="tut-foot">
-          <button class="btn sm ghost" id="tut-prev" ${idx === 0 ? 'disabled' : ''}>${icon('chevronLeft', 13)}<span>${t('Back')}</span></button>
+          <button class="btn sm ${last.backPrimary ? 'primary' : 'ghost'}" id="tut-prev" ${idx === 0 ? 'disabled' : ''}>${icon('chevronLeft', 13)}<span>${t('Back')}</span></button>
           <div class="row">
-            <button class="btn sm ${nextPrimary ? 'primary' : ''}" id="tut-next"><span>${isLast ? (done ? t('Finish') : t('Done')) : t('Next')}</span>${isLast ? '' : icon('chevronRight', 13)}</button>
+            <button class="btn sm ${nextPrimary ? 'primary' : ''}" id="tut-next"><span>${isLast ? last.lastLabel : t('Next')}</span>${isLast ? '' : icon('chevronRight', 13)}</button>
             ${isLast && done && nextId ? `<button class="btn sm primary" id="tut-next-board"><span>${t('Next lesson')}</span>${icon('chevronRight', 13)}</button>` : ''}
           </div>
         </div>
@@ -5285,7 +5311,7 @@ export class PcbApp {
     if (this.activeScenario.id === TUTORIAL_SCENARIO_IDS[0]) {
       this.tutMax = Math.max(this.tutMax, idx + 1);
     }
-    const done = step.isDone({
+    const st: TutorialCheckState = {
       scenarioId: this.activeScenario.id,
       board: this.board,
       conn: this.conn,
@@ -5299,7 +5325,8 @@ export class PcbApp {
       probeRed: this.probeRed,
       probeBlack: this.probeBlack,
       revealedFlag: this.revealedFlag,
-    });
+    };
+    const done = step.isDone(st);
     this.tutPointer = step.target && !done && step.target.label
       ? { pos: step.target.pos, side: step.target.side, radius: step.target.radius ?? 3, label: t(step.target.label) }
       : null;
@@ -5307,9 +5334,18 @@ export class PcbApp {
     const isLast = idx === total - 1;
     const tutIdx = TUTORIAL_SCENARIO_IDS.indexOf(this.activeScenario.id as (typeof TUTORIAL_SCENARIO_IDS)[number]);
     const nextId = nextTutorialScenarioId(this.activeScenario.id);
-    const nextPrimary = isLast ? !(done && nextId) : done;
+    // The last step of every lesson is "power on & run the tests", the one before it the repair: when
+    // that repair isn't on the board (a player who clicked Next past it), the last step can't succeed,
+    // so the card says so and points Back instead of offering power and tests.
+    const repairOpen = isLast && idx > 0 && !done && !steps[idx - 1].isDone(st) ? steps[idx - 1] : null;
+    // an unfinished last step: its own action leads, not the button that closes the guide
+    const nextPrimary = isLast ? done && !nextId : done;
+    const quickPrimary = isLast && !done && !repairOpen;
+    const quickHtml = repairOpen ? '' : this.tutQuickHtml(step, quickPrimary);
+    const repairNote = !repairOpen ? '' : `<div class="tut-goal-txt tut-warn">${this.esc(this.mobile ? t('Not repaired yet: tap Back.') : t('Not repaired yet: go Back to “{step}”.', { step: t(repairOpen.title) }))}</div>`;
+    const lastLabel = done ? t('Finish') : t('Close');
 
-    this.tutBoxEl.innerHTML = this.mobile ? this.phoneTutorialHtml(step, idx, total, tutIdx, done, pct, isLast, nextPrimary, nextId) : `
+    this.tutBoxEl.innerHTML = this.mobile ? this.phoneTutorialHtml(step, idx, total, tutIdx, done, pct, isLast, nextPrimary, nextId, { quickHtml, repairNote, backPrimary: !!repairOpen, lastLabel }) : `
       <div class="tut-card${this.mobile && this.tutCollapsed ? ' collapsed' : ''}" style="transform: translate3d(${this.tutPos[0]}px, ${this.tutPos[1]}px, 0)">
         <div class="tut-head" title="${this.mobile ? t('Tap to fold / unfold') : t('Drag to move window')}">
           <span class="tut-step">${icon(this.mobile ? (this.tutCollapsed ? 'chevronDown' : 'book') : 'book', 13)}<span>${tutIdx >= 0 ? `${t('Tutorial {n}/{total}', { n: tutIdx + 1, total: TUTORIAL_SCENARIO_IDS.length })} · ` : `${t('Tutorial')} · `}${t('Step {n} / {total}', { n: idx + 1, total })}${this.mobile && this.tutCollapsed ? ` · ${this.esc(t(step.title))}` : ''}</span></span>
@@ -5326,19 +5362,20 @@ export class PcbApp {
             </div>
             <div class="tut-goal-txt">${this.esc(this.txt(t(step.task)))}</div>
             ${this.kbUsed ? `<div class="tut-kb">${t('Keyboard: on the board, arrow keys move the cursor and Enter uses the tool (Shift+Enter: black probe).')}</div>` : ''}
-            ${step.target || step.quickAction ? `
+            ${repairNote}
+            ${step.target || quickHtml ? `
               <div class="row wrap" style="margin-top:2px">
                 ${step.target ? `<button class="btn sm" id="tut-focus">${icon('target', 12)}<span>${t('Locate on board')}</span></button>` : ''}
-                ${this.quickShown(step) ? `<button class="btn sm" id="tut-quick">${this.esc(this.txt(t(step.quickAction!.label)))}</button>` : ''}
+                ${quickHtml}
               </div>
             ` : ''}
           </div>
         </div>
         <div class="tut-foot">
-          <button class="btn sm ghost" id="tut-prev" ${idx === 0 ? 'disabled' : ''}>${icon('chevronLeft', 13)}<span>${t('Back')}</span></button>
+          <button class="btn sm ${repairOpen ? 'primary' : 'ghost'}" id="tut-prev" ${idx === 0 ? 'disabled' : ''}>${icon('chevronLeft', 13)}<span>${t('Back')}</span></button>
           <div class="row">
             <button class="btn sm ${nextPrimary ? 'primary' : ''}" id="tut-next">
-              <span>${isLast ? (done ? t('Finish') : t('Done')) : t('Next step')}</span>${isLast ? '' : icon('chevronRight', 13)}
+              <span>${isLast ? lastLabel : t('Next step')}</span>${isLast ? '' : icon('chevronRight', 13)}
             </button>
             ${isLast && done && nextId ? `
               <button class="btn sm primary" id="tut-next-board">
@@ -5404,7 +5441,7 @@ export class PcbApp {
       this.renderTopHud();
     });
     this.tutBoxEl.querySelector('#tut-quick')?.addEventListener('click', () => {
-      const qa = step.quickAction?.id;
+      const qa = this.tutQuick(step)?.id;
       if (!qa) return;
       const setDmm = (powerOn: boolean, dmmMode: DmmMode) => {
         this.powerOn = powerOn;
