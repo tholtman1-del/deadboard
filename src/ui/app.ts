@@ -197,6 +197,9 @@ function readSolverPref(): Solver {
   }
 }
 
+/** Inside the iOS app: its shell sets `window.deadboardApp` in every build (ios/DEADBOARD/WebViewController.swift). */
+const iosApp = (globalThis as { deadboardApp?: { platform?: string } }).deadboardApp?.platform === 'ios';
+
 export class PcbApp {
   private renderer!: Renderer;
   private camera = Object.assign(new Camera(), { invertOrbit: readInvertOrbitPref() });
@@ -354,7 +357,8 @@ export class PcbApp {
   /** Community tab + Submit form (src/ui/community-ui.ts), loaded when first opened. */
   private communityUi: CommunityUi | null = null;
   private communityUiLoad: Promise<CommunityUi> | null = null;
-  private readonly modio = modioConfig();
+  /** mod.io (open uploads) is left out of the iOS app: App Store rule 1.2 asks for in-app reporting and blocking. */
+  private readonly modio = iosApp ? null : modioConfig();
   private modioQ = '';
   private modioSort: ModioSort = 'downloads';
   private modioList: ModioMod[] = [];
@@ -389,9 +393,9 @@ export class PcbApp {
   /** Bench check results by mod id, and the one running now (src/mods/benchcheck.ts). */
   private benchReports = new Map<string, BenchReport>();
   private benchRunning: string | null = null;
-  /** Code mods (src/mods/api): experimental, off unless the player turns them on; not in the iOS app. */
+  /** Code mods (src/mods/api): experimental, off unless the player turns them on; not in the iOS app (App Store rule 2.5.2). */
   private codeModsOn = (() => { try { return localStorage.getItem('deadboard_code_mods') === '1'; } catch { return false; } })();
-  private readonly codeModsSupported = !(globalThis as { webkit?: { messageHandlers?: { console?: unknown } } }).webkit?.messageHandlers?.console;
+  private readonly codeModsSupported = !iosApp;
   /** The code-mod host: a stand-in until code mods run; the real one (and the sandbox) load then. */
   private codeHost: CodeHostLike = NO_CODE_HOST;
   /** What the player typed into mod panels (kept across redraws), by mod|panel|input. */
@@ -5490,7 +5494,8 @@ export class PcbApp {
 
   /** Numbered rows of a track (tutorials, challenges): the open board marked, solved ones ticked. */
   private trackRowsHtml(ids: readonly string[], current: string, done: ReadonlySet<string> = this.solvedIds): string {
-    return ids.map((id, idx) => {
+    // numbered among the boards this build has (the iOS app leaves some open-hardware boards out)
+    return ids.filter((id) => this.scenarios.some((x) => x.id === id)).map((id, idx) => {
       const scIdx = this.scenarios.findIndex((x) => x.id === id);
       const sc = scIdx >= 0 ? this.scenarios[scIdx] : null;
       if (!sc) return '';
@@ -5506,7 +5511,7 @@ export class PcbApp {
 
   /** The step after the tutorials: repair challenges, then the real (open-hardware) boards. */
   private challengeTrackHtml(current: string, fromTutorials: boolean): string {
-    const ids = CHALLENGE_TRACK_IDS as readonly string[];
+    const ids = (CHALLENGE_TRACK_IDS as readonly string[]).filter((id) => this.scenarios.some((x) => x.id === id));
     const done = ids.filter((id) => this.solvedIds.has(id)).length;
     const onReal = current.startsWith('demo-');
     const notesOn = this.modResult.mods.some((m) => m.manifest.id === 'board-notes');
@@ -6446,7 +6451,7 @@ export class PcbApp {
         <div class="bp-scroll bp-today" data-scroll="today">
           <div class="bp-done">
             <div class="bp-done-t">${t('Every board on the path is alive again.')}</div>
-            <p>${t('All {n} boards of the path are solved. The Library has them all to play again; mods add more boards.', { n: PATH_ORDER.length })}</p>
+            <p>${t('All {n} boards of the path are solved. The Library has them all to play again; mods add more boards.', { n: PATH_ORDER.filter((id) => index.has(id)).length })}</p>
             <div class="row wrap"><button class="btn primary" data-bp-tab="library">${icon('grid', 13)}<span>${t('Open the Library')}</span></button><button class="btn" data-bp-act="mods">${icon('box', 13)}<span>${t('Mods')}</span></button></div>
           </div>
           ${this.dailyStrip()}
