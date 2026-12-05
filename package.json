@@ -33,7 +33,8 @@
     "attempts-report": "tsx scripts/attempts-report.ts",
     "attempts-difficulty": "tsx scripts/attempts-difficulty.ts",
     "attempts-compare": "tsx scripts/attempts-compare.ts",
-    "umami": "tsx scripts/umami.ts"
+    "umami": "tsx scripts/umami.ts",
+    "sources": "tsx scripts/sources.ts"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.51",

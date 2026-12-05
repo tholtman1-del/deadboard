@@ -40,7 +40,12 @@ range such as "5–15 s"), how far you scrolled (in quarters) and which part of 
 saw, whether and roughly when you first touched or scrolled anything, roughly how long the page took to
 show, whether you went to the bench, another page or another site and through which button, whether the 3D
 board or the small example board was shown and whether you pressed its button, and the page language.
-Automated browsers are not counted. When you leave the bench within its first minute, it records the same time
+When a visit comes with no referring site, it also records how the page was opened (a home-screen
+shortcut, a chat or social app's built-in browser and which app, or a normal browser) and whether this
+device had opened the bench before (never, earlier that day, or on an earlier day, from the first-play
+date already kept on your device). Links the developer posts carry a tag saying where they were
+posted (such as deadboard.org/go/telegram), and a puzzle link copied on the bench carries one saying a
+player shared it; the tag names the place, never a person. Automated browsers are not counted. When you leave the bench within its first minute, it records the same time
 range and how far you got (loading, the bench, a tool, a test, a fix, the tutorial step). If the bench hits a
 program error, it records the error's type and which tool and built-in board were in use, never the error's text. Umami combines this into totals, so the developer can see roughly how
 many people use DEADBOARD and for how long. You can't be identified, and you aren't followed across

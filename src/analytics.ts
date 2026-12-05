@@ -9,7 +9,11 @@
 // Each event fires once per page load when that much active time is reached, so the Events view
 // reads as a funnel ("1 min: 400, 5 min: 210, 30 min: 40") and Umami's visit duration is right.
 
+import { inAppBrowser } from './ui/inapp';
+
 export const SITE_HOST = 'deadboard.org';
+/** The day this device first opened the bench (YYYY-MM-DD), kept on the device only (src/attempts/client.ts). */
+export const FIRST_DAY_KEY = 'pcbfix_first_day';
 const SCRIPT = 'https://cloud.umami.is/script.js';
 /** Active-time milestones in minutes. Sparse on purpose: Umami stays on its free plan (100k events a
  *  month), and active time per attempt is in DEADBOARD's own puzzle statistics. */
@@ -79,6 +83,22 @@ export function onFirstHide(fn: () => void): void {
   addEventListener('pagehide', go);
 }
 
+/**
+ * The "arrived" event, for a visit Umami can only call "direct": no referring site and no utm tag.
+ * Says how it was opened (a home-screen shortcut, which app's built-in browser, or a browser) and
+ * whether this device had played before (never / earlier today / an earlier day, from the first-play
+ * date already kept on the device). Null when Umami already knows the source, for links inside the
+ * site, and for reloads and back / forward.
+ */
+export function arrival(o: { referrer: string; search: string; navType: string; standalone: boolean; ua: string; firstDay: string | null; today: string }): { how: string; before: string } | null {
+  if (o.referrer || /[?&]utm_/.test(o.search) || o.navType === 'reload' || o.navType === 'back_forward') return null;
+  const app = inAppBrowser(o.ua);
+  const how = o.standalone ? 'home screen' : app === null ? 'browser' : app ? `in-app ${app}` : 'in-app Android';
+  const first = o.firstDay && /^\d{4}-\d{2}-\d{2}$/.test(o.firstDay) ? o.firstDay : null;
+  const before = !first ? 'no' : first >= o.today ? 'today' : 'earlier day';
+  return { how, before };
+}
+
 /** Should this page load be tracked? */
 export function analyticsEnabled(websiteId: string, host: string): boolean {
   return /^[0-9a-f-]{36}$/i.test(websiteId) && host === SITE_HOST;
@@ -106,6 +126,16 @@ export function initAnalytics(): void {
     for (const c of q) window.umami?.track(...c);
   });
   document.head.appendChild(s);
+
+  let firstDay: string | null = null;
+  try { firstDay = localStorage.getItem(FIRST_DAY_KEY); } catch { /* private mode: never played */ }
+  const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const arrived = arrival({
+    referrer: document.referrer, search: location.search, navType: nav?.type ?? 'navigate',
+    standalone: matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+    ua: navigator.userAgent, firstDay, today: new Date().toISOString().slice(0, 10),
+  });
+  if (arrived) send('arrived', arrived);
 
   let lastInput = Date.now();
   let lastTick = Date.now();

@@ -5,6 +5,7 @@ import { build as esbuild } from 'esbuild';
 import { defineConfig, type Plugin } from 'vite';
 import { Marked } from 'marked';
 import ruCatalog from './src/i18n/ru';
+import { GO_LINKS, goPage, homeMeta } from './src/golinks';
 
 // version + commit, shown in bug reports so a report can be matched to the build that produced it
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -113,6 +114,25 @@ function moddingGuide(): Plugin {
   };
 }
 
+/** Short tagged links (src/golinks.ts): one forwarding page per name at /go/<name>/. */
+function goLinks(): Plugin {
+  const page = (name: string) => goPage(name, homeMeta(readFileSync('index.html', 'utf8')));
+  return {
+    name: 'go-links',
+    generateBundle() {
+      for (const name of GO_LINKS) this.emitFile({ type: 'asset', fileName: `go/${name}/index.html`, source: page(name) });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = req.url?.match(/^\/go\/([a-z0-9-]+)\/?(?:[?#].*)?$/);
+        if (!m || !(GO_LINKS as readonly string[]).includes(m[1])) { next(); return; }
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(page(m[1]));
+      });
+    },
+  };
+}
+
 /** The code-mod sandbox runtime (src/mods/api/runtime-worker.ts) bundled into one script and
  *  exported as a string: the sandbox starts it from a blob, so it can't import from the app's origin. */
 function modRuntime(): Plugin {
@@ -188,7 +208,7 @@ function ruHomePage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [ruHomePage(), moddingGuide(), modRuntime()],
+  plugins: [ruHomePage(), moddingGuide(), modRuntime(), goLinks()],
   base: './',
   define: { __APP_BUILD__: JSON.stringify(commit ? `${version}+${commit}` : version) },
   build: {

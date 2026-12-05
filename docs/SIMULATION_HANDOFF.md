@@ -7,7 +7,49 @@ No reference hardware is available, so realism is validated against *design inte
 
 ## Status (start here)
 
-- **NEXT SESSION — START HERE (2026-12-02, after the GitHub issues round).** All pushed (`72d2b2c`,
+- **NEXT SESSION — START HERE (2026-12-05, after the "where do players come from" round).** All pushed
+  (analytics commit, the iOS-app commit, the NEETS audit doc). Ask the user first which thread to take.
+  - **Read the data:** `npm run sources` (needs the Chrome of `npm run umami`, port 9333, profile
+    ~/.deadboard/umami-profile, logged in to Umami AND Google Search Console; if no window shows, the
+    process may be running without a window: `curl -X PUT 'http://127.0.0.1:9333/json/new?https://cloud.umami.is/'`).
+    It prints bench players by source (Umami attribution, first click) vs the period before and per day,
+    the new "arrived" event, countries on the rise, and Search Console name searches per day with jumps
+    + the countries behind each jump. `--days N`, `--no-gsc`. Pure helpers in src/sources.ts (tested
+    in test/analytics.test.ts). Search Console is read from its web page: if Google changes the page,
+    fix `gscTable`/`gscRows` in scripts/sources.ts.
+  - **Findings 12-05:** ~150 visitors / ~93–100 bench players a day. ~58 % "no source known". Google
+    ~20/day, but Search Console shows 95 % of Google clicks are searches for the name (deadboard / dead
+    board / deadbord): people hear of it elsewhere, ~28/day, steady since 11-24 (launch 11-19: 212).
+    Non-name searches: 4 clicks in 90 days → the learn pages don't rank (SEO is the open lever; next:
+    check their indexing / sitemap / titles in Search Console, user has not decided yet). ChatGPT
+    (utm_source=chatgpt.com) rising ~4/day; Reddit / GitHub launch traffic faded. Russia + India lead
+    name searches; Russian lead: a Telegram post in TGStat's apps ranking (tgstat blocks automated
+    reading; the user can look). YouTube ruled out by the user (few views). GitHub repo referrers
+    (`gh api repos/tholtman1-del/deadboard/traffic/popular/referrers`, 14 days only): reddit,
+    ai4coding.ru, youtube, telegram. Hacker News: 0 mentions. 14 % of bench sessions are returning
+    players (attempt records, `days` field, nth='1').
+  - **Built and live:** "arrived" Umami event for visits with no referrer and no utm tag (how: home
+    screen / in-app <app> / browser; before: no / today / earlier day; skips reloads and back);
+    short tagged links deadboard.org/go/<name> (src/golinks.ts, 35 names, pages emitted by
+    vite.config.ts, `?c=` → utm_campaign, homepage preview tags, noindex) — for the user's OWN posts
+    only, players never need them; puzzle links copied on the bench carry utm_source=player-share.
+    PRIVACY.md describes all of it.
+  - **Open decisions (asked 12-05, not answered):** (1) `npm run mentions`: save GitHub repo referrers
+    daily (GitHub forgets after 14 days) + GitHub code search for deadboard.org (minus own repo) + HN
+    Algolia (`typoTolerance=false`); Reddit only with an official API key the user would create; never
+    spoof user agents or scrape sites that block bots (tgstat, reddit) — the permission check refuses.
+    Suggest the user sets up a Google Alert for "deadboard". (2) A one-tap optional "Where did you hear
+    about DEADBOARD?" for new players after their first fix: the only way to measure word of mouth, but
+    against the user's "no player input" rule — only if the user says yes.
+  - **First read after deploy:** "arrived" values in `npm run sources` (how much of "no source known" is
+    returning players vs in-app links), and any `go/…` / "Shared by players" rows.
+  - **Also new in the repo:** docs/NEETS_AUDIT_AND_IMPROVEMENTS.md, an audit of the 2M course by another
+    AI (safety gaps, ESD inert on hr-final-practical, TO-39 tab quadrant, solder cup missing, 1998 vs
+    2013 contradictions). Not acted on: read it with the user before changing lessons.
+  - **iOS:** the app.ts iOS fix (iosApp flag: mod.io and code mods out of the app, track numbering by the
+    boards present) is now committed. App Store status since the 11-26 submission: unknown, check.
+
+- **Previous START HERE (2026-12-02, after the GitHub issues round).** All pushed (`72d2b2c`,
   `49a1ef3`, `6c8ae97`); the site picks them up at the next scheduled Pages deploy (daily cron; check
   `gh run list`). **No open GitHub issues or PRs.** Working tree: `.claude/`,
   `docs/NEETS_AUDIT_AND_IMPROVEMENTS.md` (untracked on purpose) and **`src/ui/app.ts` = the iOS App

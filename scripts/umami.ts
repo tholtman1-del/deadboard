@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const WEBSITE = 'f87071cc-1be3-4f31-9d52-a80861fa7e40';
 const API = 'https://gateway-eu.umami.is/api';
-const PORT = 9333;
+export const PORT = 9333;
 const PROFILE = join(homedir(), '.deadboard', 'umami-profile');
 const CHROMES = [
   process.env.CHROME_PATH ?? '',
@@ -24,8 +24,8 @@ const CHROMES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].filter((p) => p && existsSync(p));
 
-interface Tab { type: string; url: string; webSocketDebuggerUrl: string }
-const tabs = async (): Promise<Tab[] | null> => { try { return (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()) as Tab[]; } catch { return null; } };
+export interface Tab { type: string; url: string; webSocketDebuggerUrl: string }
+export const tabs = async (): Promise<Tab[] | null> => { try { return (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()) as Tab[]; } catch { return null; } };
 
 /** The Umami tab, launching the browser (and waiting for a login) when needed. */
 async function umamiTab(): Promise<Tab> {
@@ -45,7 +45,7 @@ async function umamiTab(): Promise<Tab> {
   throw new Error('No logged-in cloud.umami.is tab.');
 }
 
-async function evaluate<T>(tab: Tab, expression: string): Promise<T> {
+export async function evaluate<T>(tab: Tab, expression: string): Promise<T> {
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   return new Promise<T>((resolve, reject) => {

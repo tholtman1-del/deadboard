@@ -8,7 +8,7 @@
 // (VITE_ATTEMPTS_URL), never in the apps, dev or forks. Honours Do Not Track, Global Privacy
 // Control and the player's own switch (⚙ menu, `pcbfix_stats_off`).
 
-import { SITE_HOST } from '../analytics';
+import { FIRST_DAY_KEY, SITE_HOST } from '../analytics';
 import { ACTIVE_RANGES, ATTEMPT_RANGES, type AttemptRecord, COUNT_RANGES, DAY_RANGES, inRange, RECORD_VERSION, SOLVED_RANGES, TOOL_IDS, type VIDEOS } from './record';
 
 export type PuzzleInfo = Pick<AttemptRecord, 'puzzle' | 'kind' | 'from' | 'pv' | 'level' | 'faults'>;
@@ -135,7 +135,6 @@ export function randomToken(): string {
 }
 
 export const STATS_OFF_KEY = 'pcbfix_stats_off';
-const FIRST_DAY_KEY = 'pcbfix_first_day';
 
 /** The player's own switch (default on, on the website only). */
 export function statsSwitchOn(): boolean {

@@ -6345,7 +6345,8 @@ export class PcbApp {
       syncMeta();
       const out: Scenario = { ...s, board: cloneBoard(this.board) };
       const packed = await packText(serializeScenario(out));
-      const shareUrl = `${window.location.origin}${window.location.pathname}#s=${packed}`;
+      // tagged, so Umami can count puzzles shared by players even when the chat app hides the referrer
+      const shareUrl = `${window.location.origin}${window.location.pathname}?utm_source=player-share#s=${packed}`;
       await navigator.clipboard?.writeText(shareUrl);
       this.toast(t('Shareable puzzle URL copied to clipboard!'), 'success');
     });
