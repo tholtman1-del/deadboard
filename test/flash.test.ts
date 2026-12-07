@@ -1,16 +1,14 @@
-// Flash images (src/device/flash.ts): the checksums agree with Node's MD5 and zlib's CRC-32, and the
-// ESP-IDF formats (partition table, NVS, app image) read back what was written, with their
-// checksums found good, and found bad after a byte changes.
+// Flash images (src/device/flash.ts): MD5 agrees with Node's, CRC-32 with its published check values
+// and zlib's chaining rule, and the ESP-IDF formats (partition table, NVS, app image) read back what
+// was written, with their checksums found good, and found bad after a byte changes.
 import { appImage, buildFlash, crc32, md5, nvsBin, parseNvs, parsePartitionTable, partitionTableBin, partitionLogLines, readAppHeader, sizeText, type Partition } from '../src/device/flash';
 
 function assert(c: unknown, m: string): asserts c { if (!c) throw new Error(m); }
 
-// node:crypto / node:zlib without Node's type definitions (the project has none), like the other tests
+// node:crypto without Node's type definitions (the project has none), like the other tests
 interface Crypto { createHash(a: string): { update(d: Uint8Array): { digest(e: 'hex'): string } } }
-interface Zlib { crc32(d: Uint8Array, v?: number): number }
-const cryptoName = 'node:crypto', zlibName = 'node:zlib';
+const cryptoName = 'node:crypto';
 const { createHash } = (await import(/* @vite-ignore */ cryptoName)) as Crypto;
-const zlib = (await import(/* @vite-ignore */ zlibName)) as Zlib;
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const te = new TextEncoder();
 
@@ -18,11 +16,12 @@ const te = new TextEncoder();
 for (const s of ['', 'abc', 'x'.repeat(55), 'y'.repeat(56), 'z'.repeat(64), 'q'.repeat(1000)]) {
   const d = te.encode(s);
   assert(hex(md5(d)) === createHash('md5').update(d).digest('hex'), `md5 of ${d.length} bytes`);
-  if (typeof zlib.crc32 === 'function') {
-    assert(crc32(d) === zlib.crc32(d) && crc32(d, 0xffffffff) === zlib.crc32(d, 0xffffffff), `crc32 of ${d.length} bytes`);
-  }
 }
-assert(crc32(te.encode('123456789')) === 0xcbf43926, 'crc32 check value');
+// CRC-32 (IEEE): published check values (not Node's zlib.crc32: on the CI's Node 22 it disagreed with Node 26)
+assert(crc32(new Uint8Array()) === 0 && crc32(te.encode('123456789')) === 0xcbf43926 && crc32(te.encode('The quick brown fox jumps over the lazy dog')) === 0x414fa339, 'crc32 check values');
+// zlib's rule for a starting value: continuing from the CRC of a gives the CRC of a + b (NVS seeds with 0xFFFFFFFF)
+const ab = te.encode('hello, flash'), a8 = ab.subarray(0, 5), b8 = ab.subarray(5);
+assert(crc32(b8, crc32(a8)) === crc32(ab) && crc32(new Uint8Array(), 0xffffffff) === 0xffffffff, 'crc32 continues from a starting value as zlib does');
 
 // ---- partition table ----
 const parts: Partition[] = [
