@@ -173,7 +173,7 @@ const by = (id: string) => all.find((s) => s.id === id)!;
 {
   const sc = by('hh-boot-log');
   const out = play(sc, 115200, [], 2, { boot: true }).out;
-  assert(out.includes('boot:0x4 (DOWNLOAD(USB/UART0))') && !out.includes('cfg.cloud'), 'IO9 low at reset: the ROM waits for a download, the application never runs');
+  assert(out.includes('boot:0x4 (DOWNLOAD(USB/UART0/1))') && !out.includes('cfg.cloud'), 'IO9 low at reset: the ROM waits for a download, the application never runs');
 }
 
 console.log('hacking: all tests passed');

@@ -14,6 +14,21 @@ import { BOARD_INFO } from '../src/scenarios/catalog';
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const W = 480, H = 300;
 
+/**
+ * Boards that share one PCB (the hardware hacking lessons: same board, other firmware) get a
+ * terminal line in a strip along the bottom, the console text that lesson is about, so the picker
+ * tells them apart. Firmware text, not UI text: not translated (the device prints it this way).
+ */
+const CAPTION: Record<string, string> = {
+  'hh-uart-pins': 'J2:  ?  ?  ?  ?',
+  'hh-baud': 'SPIWP:0xee  \u00fc\u00b7\u00e0\u00b7\u00fc\u00b7\u00b7\u00e4\u00b7\u00e0\u00fc\u00b7',
+  'hh-adapter': 'TXD 5 V \u2192 RX 3.3 V',
+  'hh-boot-log': 'D (216) plug: cfg.cloud.token = "\u2026',
+  'hh-root-shell': 'root@plug:~# id',
+  'hh-autoboot': 'Hit any key to stop autoboot: 3',
+  'hh-injection': 'plug> ping 1.1.1.1; id',
+};
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
@@ -40,7 +55,7 @@ async function main() {
       await page.waitForTimeout(150);
       const png = (await page.locator('canvas').first().screenshot()).toString('base64');
       await hide.evaluate((el) => el.remove());
-      const webp = await tool.evaluate(async ({ src, W, H }) => {
+      const webp = await tool.evaluate(async ({ src, W, H, caption }) => {
         const img = new Image();
         img.src = `data:image/png;base64,${src}`;
         await img.decode();
@@ -66,8 +81,19 @@ async function main() {
         const s = Math.min(W / (x1 - x0), H / (y1 - y0)), dw = (x1 - x0) * s, dh = (y1 - y0) * s;
         og.imageSmoothingQuality = 'high';
         og.drawImage(c, x0, y0, x1 - x0, y1 - y0, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        if (caption) {
+          // the terminal strip (see CAPTION)
+          const sh = 34, m = 8;
+          og.fillStyle = 'rgba(8, 11, 10, 0.9)';
+          og.beginPath(); og.roundRect(m, H - sh - m, W - 2 * m, sh, 6); og.fill();
+          og.strokeStyle = 'rgba(70, 230, 140, 0.35)'; og.lineWidth = 1; og.stroke();
+          og.font = '600 16px ui-monospace, Menlo, Consolas, monospace';
+          og.fillStyle = '#6ee7a0';
+          og.textBaseline = 'middle';
+          og.fillText(caption, m + 14, H - m - sh / 2, W - 2 * m - 28);
+        }
         return o.toDataURL('image/webp', 0.78);
-      }, { src: png, W, H });
+      }, { src: png, W, H, caption: CAPTION[id] });
       const buf = Buffer.from(webp.split(',')[1], 'base64');
       writeFileSync(`public/thumbs/${id}.webp`, buf);
       console.log(`${id}: ${(buf.length / 1024).toFixed(1)} KB`);

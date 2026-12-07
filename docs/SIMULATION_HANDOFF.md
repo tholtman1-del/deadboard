@@ -7,8 +7,10 @@ No reference hardware is available, so realism is validated against *design inte
 
 ## Status (start here)
 
-- **NEXT SESSION — START HERE (2026-12-07, hardware hacking course, Phase 1).** NOT committed:
-  a new built-in course "Hardware hacking" after the OWASP ISTG (CC BY-SA 4.0, quotes credited in
+- **NEXT SESSION — START HERE (2026-12-07, hardware hacking course, Phase 1).** Pushed and live
+  (`6fd41a3`; polish after it: picker captions, ESP32-C3 ROM lines checked against Espressif's
+  published logs, src/device/flash.ts + test/flash.test.ts as groundwork for the flash-dump lessons,
+  whose laptop-side tools are still missing). A new built-in course "Hardware hacking" after the OWASP ISTG (CC BY-SA 4.0, quotes credited in
   the lesson dialog), 7 lessons hh-* on the UART (find the pins, baud rate, wiring at 3.3 V, boot log,
   open console, bootloader autoboot, command injection). Each board hides a flag; the answer goes in
   the lesson card, then a debrief (CWE, designer fix, self-checks). Plan + status + open questions:
@@ -17,7 +19,7 @@ No reference hardware is available, so realism is validated against *design inte
   src/lessons/courses.ts (soldering + hacking). Answer boards (`Scenario.answer`) have no reference
   board: the generator, daily repair, Run tests, board-notes and rule-recall tests skip them.
   Ask the user to play it and to answer the plan's open questions before Phase 2 (firmware dumps).
-  Flaky: test/solve.test.ts "100x pickAt" budget (MacBook board) failed once under load, passed on rerun.
+  Sources for more techniques (glitching, side channels, cold boot, Rowhammer): plan section 8.
 
 - **Previous START HERE (2026-12-05, after the "where do players come from" round).** All pushed
   (analytics commit, the iOS-app commit, the NEETS audit doc). Ask the user first which thread to take.

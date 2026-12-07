@@ -125,21 +125,25 @@ function plugBoard(title: string, order: Pinout, labels: boolean): Builder {
 
 // ---- firmware ----
 
-/** ESP32-C3 ROM output after a power-on reset into normal flash boot (115 200 Bd). */
+/**
+ * ESP32-C3 ROM output after a power-on reset into normal flash boot (115 200 Bd), as printed in
+ * Espressif's "ESP32-C3 Wireless Adventure" book, 4.4.4 "Serial Port Log Analysis of the Blink
+ * Program" (the load lines depend on the bootloader build).
+ */
 const ROM: string[] = [
   'ESP-ROM:esp32c3-api1-20210207',
   'Build:Feb  7 2021',
   'rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)',
   'SPIWP:0xee',
   'mode:DIO, clock div:1',
-  'load:0x3fcd5820,len:0x1714',
-  'load:0x403cc710,len:0x968',
-  'load:0x403ce710,len:0x2f68',
-  'entry 0x403cc710',
+  'load:0x3fcd6100,len:0x1798',
+  'load:0x403ce000,len:0x8dc',
+  'load:0x403d0000,len:0x2984',
+  'entry 0x403ce000',
 ];
-/** With IO9 held low at reset: the ROM's serial download mode. */
+/** With IO9 held low at reset: the ROM's serial download mode (log as in Espressif's ESP-Techpedia, "Try firmware: ESP32-C3"). */
 const ROM_DOWNLOAD: Step[] = [
-  { print: ['ESP-ROM:esp32c3-api1-20210207', 'Build:Feb  7 2021', 'rst:0x1 (POWERON),boot:0x4 (DOWNLOAD(USB/UART0))', 'waiting for download'] },
+  { print: ['ESP-ROM:esp32c3-api1-20210207', 'Build:Feb  7 2021', 'rst:0x1 (POWERON),boot:0x4 (DOWNLOAD(USB/UART0/1))', 'waiting for download'] },
   { shell: 'rom' },
 ];
 /** The second-stage bootloader's log (ESP-IDF format: level, ms since boot, tag). */
@@ -172,7 +176,7 @@ function device(boot: Step[], shells: Record<string, Shell>): DeviceSpec {
     uart: { tx: 'TXD0', rx: 'RXD0', baud: 115200, rxMax: 3.6 },
     boot: strapRom(boot),
     shells: { rom: romShell, ...shells },
-    source: 'ESP32-C3 ROM and ESP-IDF log formats: Espressif esptool documentation, "Boot Mode Selection" (ESP32-C3); thresholds: ESP32-C3-MINI-1 datasheet (VIH 0.75 × VDD, VIL 0.25 × VDD). The firmware is DEADBOARD training firmware.',
+    source: 'ESP32-C3 ROM and ESP-IDF log formats: Espressif esptool documentation, "Boot Mode Selection" (ESP32-C3), the ESP32-C3 book (4.4.4) and ESP-Techpedia; thresholds: ESP32-C3-MINI-1 datasheet (VIH 0.75 × VDD, VIL 0.25 × VDD). The firmware is DEADBOARD training firmware.',
   };
 }
 
