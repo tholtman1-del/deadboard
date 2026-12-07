@@ -346,6 +346,9 @@ how often the planted part is in the top 3, with and without your rules.
 | `official-boards/boards/hh-root-shell` | An open console · root, no password |
 | `official-boards/boards/hh-autoboot` | Stop the bootloader · three seconds |
 | `official-boards/boards/hh-injection` | Command injection · ping and a semicolon |
+| `official-boards/boards/hh-download-mode` | Recognize download mode |
+| `official-boards/boards/hh-flash-capture` | Read the flash image |
+| `official-boards/boards/hh-flash-secrets` | Secrets in the image |
 | `official-boards/boards/demo-mnt-reform2-mb30` | MNT Reform 2 · dead 3.3 V rail (demo, loads when opened) |
 | `official-boards/boards/demo-antmicro-jetson-nano-bb` | Antmicro baseboard · no 3.3 V, flaky 5 V (demo, loads when opened) |
 | `official-boards/boards/demo-olimex-esp32-devkit-lipo` | Olimex ESP32-DevKit-LiPo · dead on USB, won't charge (demo, loads when opened) |

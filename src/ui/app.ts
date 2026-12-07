@@ -71,6 +71,7 @@ import { SOLDERING_TRACK_IDS } from '../scenarios/soldering';
 import { debriefHtml, lessonAccepted, lessonBriefHtml } from './lesson-ui';
 import { COURSES, courseOf, lessonNumber, type Course } from '../lessons/courses';
 import { hackMeta } from '../lessons/hack-track';
+import { mountFlashViewer } from './flash-viewer';
 import { LEADS, LEAD_RGB, SerialBench, serialCardHtml, type Lead } from './serial-ui';
 import { hackBriefHtml, hackDebriefHtml, type HackResult } from './hack-lesson-ui';
 import { pinoutKey } from '../scenarios/hacking';
@@ -2478,6 +2479,7 @@ export class PcbApp {
   private loadScenario(sc: Scenario) {
     if (sc !== this.activeScenario) this.dockExtra.clear(); // a reset keeps the tools picked here
     if (this.toolPalOpen) this.toggleToolPalette(false);
+    this.mount.querySelector<HTMLDialogElement>('.flash-dialog')?.close();
     this.activeScenario = sc;
     this.beginAttempt(sc);
     this.board = cloneBoard(sc.board);
@@ -2962,6 +2964,8 @@ export class PcbApp {
       // a meter on a line the chip drives follows its data
       if (this.probeRed && this.probeRed.net >= 0 && s.drives(this.conn.netNames[this.probeRed.net])) this.renderDmm();
       const st = this.serialBoxEl.querySelector<HTMLElement>('[data-ser-status]');
+      const capture = this.serialBoxEl.querySelector<HTMLButtonElement>('[data-ser-capture]');
+      if (capture) capture.disabled = !s.canCapture;
       const now2 = s.status();
       if (st && st.textContent !== now2.text) this.renderSerial();
     }
@@ -2972,13 +2976,30 @@ export class PcbApp {
     const s = this.serial;
     if (!this.serialBoxEl) return;
     if (!s || (this.activeTool !== 'uart' && !LEADS.some((l) => s.leads[l]))) { this.serialBoxEl.innerHTML = ''; return; }
+    const folded = this.serialBoxEl.querySelector<HTMLDetailsElement>('.ser-fold');
+    const terminalOpen = folded?.open ?? false;
     const focused = this.serialBoxEl.querySelector('input') === document.activeElement;
     const typed = this.serialBoxEl.querySelector<HTMLInputElement>('.ser-in input')?.value ?? '';
     this.serialBoxEl.innerHTML = serialCardHtml(s, (x) => this.esc(x), this.mobile).replace('<div class="psu-state', '<div data-ser-status class="psu-state');
     const box = this.serialBoxEl;
-    const input = box.querySelector<HTMLInputElement>('.ser-in input')!;
-    input.value = typed;
-    if (focused) input.focus({ preventScroll: true });
+    const openImage = () => {
+      if (s.captured?.kind === 'flash') {
+        mountFlashViewer(this.mount, s.captured.bytes, s.captured.tableOffset, (x) => this.esc(x), this.mobile);
+      }
+    };
+    box.querySelector('[data-ser-capture]')?.addEventListener('click', () => {
+      if (!s.takeCapture()) return;
+      this.renderSerial();
+      openImage();
+    });
+    box.querySelector('[data-ser-image]')?.addEventListener('click', openImage);
+    const terminal = box.querySelector<HTMLDetailsElement>('.ser-fold');
+    if (terminal) terminal.open = terminalOpen;
+    const input = box.querySelector<HTMLInputElement>('.ser-in input');
+    if (input) {
+      input.value = typed;
+      if (focused) input.focus({ preventScroll: true });
+    }
     this.renderSerialTerm();
     box.querySelectorAll<HTMLElement>('[data-ser-lead]').forEach((b) => b.addEventListener('click', (e) => {
       const un = (e.target as HTMLElement).closest<HTMLElement>('[data-ser-unclip]');
@@ -2992,13 +3013,14 @@ export class PcbApp {
     box.querySelector('[data-ser-close]')?.addEventListener('click', () => { for (const l of LEADS) s.leads[l] = null; s.active = 'gnd'; if (this.activeTool === 'uart') this.setTool('inspect'); this.renderSerial(); });
     box.querySelector('[data-ser-form]')?.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!input) return;
       s.send(input.value, performance.now() / 1000);
       input.value = '';
     });
     box.querySelector('[data-ser-ctrlc]')?.addEventListener('click', () => s.sendCtrlC(performance.now() / 1000));
     box.querySelector('[data-ser-clear]')?.addEventListener('click', () => { s.clear(); this.renderSerialTerm(); });
     // typing in the terminal is not a tool shortcut
-    input.addEventListener('keydown', (e) => e.stopPropagation());
+    input?.addEventListener('keydown', (e) => e.stopPropagation());
   }
 
   private renderSerialTerm() {
@@ -4346,7 +4368,7 @@ export class PcbApp {
     // a keyboard-focused control or an open dialog keeps its keys: Space / Enter press the control,
     // letters are not board shortcuts there (a mouse click does not set :focus-visible, so a clicked
     // button still lets Space pan and the letters work)
-    const inDialog = !!target?.closest?.('[role="dialog"], .modal-backdrop');
+    const inDialog = !!target?.closest?.('dialog, [role="dialog"], .modal-backdrop');
     const kbFocus = !!target?.matches?.('button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"]') && target.matches(':focus-visible');
     if ((inDialog || kbFocus) && e.key !== 'Escape') return;
     // single-character shortcuts can be turned off (Settings), for speech input and screen readers (WCAG 2.1.4)
@@ -7974,7 +7996,13 @@ ${s.answer ? '' : `
       key = (this.sideBodyEl.querySelector<HTMLInputElement>('#hack-flag')?.value ?? '').trim();
       if (!key) return;
     }
+    const serial = this.serial;
+    if (s.device?.trainingCapture && !serial?.captured) {
+      this.toast(t('Complete the capture on the serial bench first.'), 'warn');
+      return;
+    }
     const flag = await unlockFlag(a.lock, key);
+    if (s !== this.activeScenario || serial !== this.serial) return;
     if (!flag) { sfxClick(); this.toast(a.kind === 'pinout' ? t('Not this order. Measure again.') : t('That is not the flag.'), 'warn'); return; }
     const ov = hackMeta(s.id)?.noOvervolt ? this.serial?.overvolt : null;
     const problem = ov ? t('The adapter drove the chip\'s RX at 5 V for {s} s, about {ma} mA through its clamp diode (estimate). Reset the board and do it again, with the adapter at 3.3 V before TXD touches the board.', { s: ov.seconds.toFixed(1), ma: Math.round(ov.amps * 1000) }) : undefined;

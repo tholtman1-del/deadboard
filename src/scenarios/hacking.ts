@@ -1,13 +1,14 @@
-// Hardware hacking course, module A: the serial port. One board per test case of the OWASP IoT
-// Security Testing Guide's UART chapter (ISTG-INT[UART], CC BY-SA 4.0); the lessons are in
-// src/lessons/istg.ts. The board is a hand-made concept board, 1:1 in its parts: a 5 V input,
+// Hardware hacking course: UART and firmware lessons on the smart plug concept board.
+// The OWASP IoT Security Testing Guide mapping is in src/lessons/istg.ts.
+// The board is 1:1 in its parts: a 5 V input,
 // an XC6206P332 LDO (C5446) and an ESP32-C3-MINI-1 module (its KiCad footprint as in the
 // esp-rs Rust board, CERN-OHL-P-2.0), EN with the RC Espressif's hardware guidelines ask for, a
 // BOOT button on the IO9 strapping pin, and a 4-pin UART header. The firmware is ours (training
 // firmware): the ROM lines follow what ESP32-C3 chips print (format after Espressif's esptool
 // documentation); the rest is an invented smart plug's software.
 import type { Board, Component, Pad, Scenario, ScenarioMeta, V2 } from '../types';
-import type { DeviceSpec, Shell, Step } from '../device/firmware';
+import type { DeviceSpec, Shell, Step, TrainingCapture } from '../device/firmware';
+import type { FlashSpec, Partition } from '../device/flash';
 import { lockFlag } from '../crypto';
 import { Builder } from './builder';
 
@@ -366,12 +367,59 @@ function commandInjection() {
     ['The firmware hands "ping " plus your text to sh.', 'A semicolon ends one shell command and starts the next: ping 1.1.1.1; id', 'Then ls /root and cat the file.']), k, dev, { kind: 'flag', key: flag, flag });
 }
 
-export async function hackingScenarios(): Promise<Scenario[]> {
-  return Promise.all([uartPins(), baudRate(), adapterWiring(), bootLog(), rootShell(), autobootWindow(), commandInjection()]);
+const TRAINING_TABLE = 0x8000;
+const TRAINING_NVS = 0x9000;
+const TRAINING_APP = 0x10000;
+
+function plugFlash(project: string, strings: string[], password: string): FlashSpec {
+  const parts: Partition[] = [
+    { name: 'nvs', type: 'data', subtype: 'nvs', offset: TRAINING_NVS, size: 0x6000 },
+    { name: 'factory', type: 'app', subtype: 'factory', offset: TRAINING_APP, size: 0x10000 },
+  ];
+  return {
+    size: 4 * 1024 * 1024, jedec: { manufacturer: 0xc8, device: 0x4016 },
+    regions: [
+      { at: TRAINING_TABLE, partitionTable: parts },
+      { at: TRAINING_NVS, nvs: { wifi: { ssid: { str: 'TrainingNet' }, password: { str: password } } }, size: parts[0].size },
+      { at: TRAINING_APP, app: { project, version: '2.4.1', idf: 'v5.1.2', date: 'Mar 14 2025', time: '10:12:41', strings, size: 0x4000, seed: 8 } },
+    ],
+  };
 }
 
-/** The course's lessons in order (module A: the serial port, ISTG-INT[UART]). */
-export const HACKING_TRACK_IDS = ['hh-uart-pins', 'hh-baud', 'hh-adapter', 'hh-boot-log', 'hh-root-shell', 'hh-autoboot', 'hh-injection'] as const;
+function firmwareLesson(id: string, title: string, description: string, capture: TrainingCapture, flag: string) {
+  const k = plugBoard('PLUG CTRL r2', ['TX', 'GND', 'RX', 'VCC'], true);
+  const dev = device([{ print: appLog() }, { shell: 'none' }], { none: romShell });
+  dev.trainingCapture = capture;
+  return finalize(id, meta(title, description, []), k, dev, { kind: 'flag', key: flag, flag });
+}
+
+function downloadMode() {
+  const flag = 'PCB{r0m_latch_7c42}';
+  return firmwareLesson('hh-download-mode', 'Recognize download mode', 'Compare normal boot with download mode on the serial bench.',
+    { kind: 'confirmation', console: 'rom', flag }, flag);
+}
+
+function flashCapture() {
+  const flag = 'PCB{app_hdr_6d28}';
+  const image = plugFlash(flag, ['PlugOS training build'], 'demo-network');
+  return firmwareLesson('hh-flash-capture', 'Read the flash image', 'Inspect the flash capture and identify the factory application.',
+    { kind: 'flash', console: 'rom', image, tableOffset: TRAINING_TABLE }, flag);
+}
+
+function flashSecrets() {
+  const flag = 'PCB{nvs_cl34r_a971}';
+  const image = plugFlash('plug-training', ['TRAINING_API_KEY=demo-key-30cf'], flag);
+  return firmwareLesson('hh-flash-secrets', 'Secrets in the image', 'Audit a training flash capture for credentials stored in plaintext.',
+    { kind: 'flash', console: 'rom', image, tableOffset: TRAINING_TABLE }, flag);
+}
+
+export async function hackingScenarios(): Promise<Scenario[]> {
+  return Promise.all([uartPins(), baudRate(), adapterWiring(), bootLog(), rootShell(), autobootWindow(), commandInjection(), downloadMode(), flashCapture(), flashSecrets()]);
+}
+
+/** The course's lessons in order. */
+export const HACKING_TRACK_IDS = ['hh-uart-pins', 'hh-baud', 'hh-adapter', 'hh-boot-log', 'hh-root-shell', 'hh-autoboot', 'hh-injection',
+  'hh-download-mode', 'hh-flash-capture', 'hh-flash-secrets'] as const;
 
 /** For tests: the plug board, built alone. */
 export const _plugBoard = (order: Pinout = ['TX', 'GND', 'RX', 'VCC']): Board => plugBoard('TEST', order, false).b;

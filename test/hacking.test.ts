@@ -5,6 +5,8 @@
 import { hackingScenarios, HACKING_TRACK_IDS, pinoutKey, _plugBoard } from '../src/scenarios/hacking';
 import { buildConnectivity } from '../src/connectivity';
 import { runSolver } from '../src/verify';
+import { parseNvs, readAppHeader } from '../src/device/flash';
+import { flashPartitions } from '../src/ui/flash-viewer';
 import { DeviceRun } from '../src/device/firmware';
 import { UartLine, receive } from '../src/device/uart';
 import { unlockFlag } from '../src/crypto';
@@ -21,7 +23,7 @@ assert(all.map((s) => s.id).join() === HACKING_TRACK_IDS.join(), 'the boards in 
 assert(COURSES.find((c) => c.id === 'hacking')!.ids === HACKING_TRACK_IDS && courseOf('hh-baud')?.id === 'hacking' && lessonNumber('hh-injection') === 7, 'the course list');
 for (const id of HACKING_TRACK_IDS) {
   const l = hackLessonFor(id);
-  assert(l && l.objectives.length >= 2 && l.questions.length >= 2 && l.original.length && l.remediation && l.cases.every((c) => /^ISTG-INT\[UART\]-(INFO|AUTHZ|INPV)-00\d$/.test(c.id)), `${id}: a full lesson (objectives, quotes, remediation, ISTG case ids, questions)`);
+  assert(l && l.objectives.length >= 2 && l.questions.length >= 2 && l.original.length && l.remediation && l.cases.every((c) => /^ISTG-(INT\[UART\]|MEM|FW)-(INFO|AUTHZ|INPV|SCRT)-00\d$/.test(c.id)), `${id}: a full lesson (objectives, quotes, remediation, ISTG case ids, questions)`);
 }
 assert(CONTENT.length === HACK_META.length, 'every lesson has text and bench data');
 
@@ -174,6 +176,72 @@ const by = (id: string) => all.find((s) => s.id === id)!;
   const sc = by('hh-boot-log');
   const out = play(sc, 115200, [], 2, { boot: true }).out;
   assert(out.includes('boot:0x4 (DOWNLOAD(USB/UART0/1))') && !out.includes('cfg.cloud'), 'IO9 low at reset: the ROM waits for a download, the application never runs');
+}
+
+// ---- Module B: simulated wiring and reset release the training capture ----
+for (const id of ['hh-download-mode', 'hh-flash-capture', 'hh-flash-secrets']) {
+  const sc = by(id), lesson = hackLessonFor(id)!;
+  assert(lesson.quoteSource && lesson.emb3d?.length && lesson.cwe.length && lesson.cases.every((c) => c.url), id + ': linked standards');
+  const bench = new SerialBench(sc.device!, { volts: 3.3, baud: 115200 });
+  for (const netName of ['GND', 'TXD0', 'RXD0']) bench.clip({ pos: [0, 0], side: 'F', net: 0, netName, label: netName });
+
+  bench.power(0, voltages(sc, { boot: true }));
+  bench.tick(0.1, 0.1);
+  assert(bench.dev.console === 'rom' && !bench.takeCapture(), id + ': cold boot alone does not verify the reset exercise');
+  bench.power(0.2, voltages(sc, { reset: true }));
+  bench.power(0.3, voltages(sc));
+  bench.tick(0.4, 0.1);
+  assert(!bench.takeCapture(), id + ': reset alone starts the application');
+
+  bench.power(0.5, voltages(sc, { boot: true, reset: true }));
+  bench.tick(0.55, 0.05);
+  assert(!bench.takeCapture(), id + ': unavailable while reset is pressed');
+  bench.power(0.6, voltages(sc, { boot: true }));
+  bench.tick(0.7, 0.1);
+  bench.power(0.8, voltages(sc)); // BOOT released after reset
+  assert(bench.term.includes('DOWNLOAD') && bench.canCapture, id + ': download mode remains latched');
+
+  for (const lead of ['gnd', 'rxd', 'txd'] as const) {
+    const saved = bench.leads[lead]!;
+    bench.unclip(lead);
+    assert(!bench.takeCapture(), id + ': needs ' + lead);
+    bench.clip(saved);
+  }
+  bench.baud = 38400;
+  assert(!bench.takeCapture(), id + ': requires correct baud');
+  bench.baud = 115200;
+  bench.volts = 5;
+  assert(!bench.takeCapture(), id + ': requires correct logic level');
+  bench.volts = 3.3;
+
+  const capture = bench.takeCapture();
+  assert(capture && !bench.canCapture && !bench.takeCapture(), id + ': capture is available once');
+  let flag: string | undefined;
+  if (capture.kind === 'confirmation') {
+    flag = capture.flag;
+  } else {
+    const { bytes, tableOffset } = capture;
+    const parts = flashPartitions(bytes, tableOffset);
+    assert(parts?.length === 2, id + ': valid table read from bytes');
+    const app = parts.find((p) => p.type === 'app')!;
+    const nvs = parts.find((p) => p.subtype === 'nvs')!;
+    const appBytes = bytes.subarray(app.offset, app.offset + app.size);
+    const header = readAppHeader(appBytes);
+    assert(header?.checksumOk && !readAppHeader(appBytes.subarray(0, 24)), id + ': valid header and safe truncation');
+    if (id === 'hh-flash-capture') {
+      flag = header.project;
+    } else {
+      assert(new TextDecoder().decode(appBytes).includes('TRAINING_API_KEY=demo-key-30cf'), id + ': synthetic API key is in the image');
+      const entry = parseNvs(bytes.subarray(nvs.offset, nvs.offset + nvs.size)).entries.find((e) => e.ns === 'wifi' && e.key === 'password');
+      assert(entry?.crcOk && typeof entry.value === 'string', id + ': password is in the decoded NVS bytes');
+      flag = entry.value;
+    }
+    const malformed = bytes.slice();
+    malformed[tableOffset] ^= 1;
+    assert(!flashPartitions(malformed, tableOffset) && !flashPartitions(bytes.subarray(0, nvs.offset), tableOffset), id + ': invalid and truncated images rejected');
+  }
+  assert(flag && flagIn(flag) === flag && await unlockFlag(sc.answer!.lock, flag) === flag, id + ': artifact contains the answer');
+  assert(await unlockFlag(sc.answer!.lock, 'PCB{download}') === null, id + ': a guess does not pass');
 }
 
 console.log('hacking: all tests passed');

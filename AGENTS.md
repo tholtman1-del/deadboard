@@ -3,6 +3,9 @@
 Notes for AI coding agents working on the DEADBOARD repository. (Making a *mod* rather than changing
 the app? Read [docs/MODS_FOR_AGENTS.md](docs/MODS_FOR_AGENTS.md) instead.)
 
+**Picking up work** (for example when told "continue"): if `handover/README.md` exists (a local
+folder, not in git), read it first: open threads, the maintainer's rules, what to ask.
+
 DEADBOARD is a board-level repair trainer that runs in the browser: TypeScript, Vite, no
 framework, no backend. The site is static (GitHub Pages, deadboard.org); the same build also feeds
 a desktop (Electron) and an iOS app.

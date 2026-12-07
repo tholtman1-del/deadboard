@@ -28,6 +28,9 @@ export const HACK_META: HackMeta[] = [
   { scenario: 'hh-root-shell', title: tk('An open console'), adapter: { volts: 3.3, baud: 115200 } },
   { scenario: 'hh-autoboot', title: tk('Stop the bootloader'), adapter: { volts: 3.3, baud: 115200 } },
   { scenario: 'hh-injection', title: tk('Command injection'), adapter: { volts: 3.3, baud: 115200 } },
+  { scenario: 'hh-download-mode', title: tk('Recognize download mode'), adapter: { volts: 3.3, baud: 115200 } },
+  { scenario: 'hh-flash-capture', title: tk('Read the flash image'), adapter: { volts: 3.3, baud: 115200 } },
+  { scenario: 'hh-flash-secrets', title: tk('Secrets in the image'), adapter: { volts: 3.3, baud: 115200 } },
 ];
 
 export function hackMeta(scenarioId: string): HackMeta | undefined {

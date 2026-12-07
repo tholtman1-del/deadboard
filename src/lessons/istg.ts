@@ -1,13 +1,12 @@
-// Lessons of the hardware hacking course, module A (the serial port), after the OWASP IoT Security
-// Testing Guide's UART chapter: "3.5.2. Universal Asynchronous Receiver-Transmitter
-// (ISTG-INT[UART])", ISTG v1.0.1, by the OWASP ISTG project contributors, licensed CC BY-SA 4.0.
+// Hardware hacking lessons after the OWASP IoT Security Testing Guide (ISTG v1.0.1).
+// The guide is by the OWASP ISTG project contributors and is licensed CC BY-SA 4.0.
 //
 // `original` and `remediation` are quoted word for word from the guide (Markdown links and
 // emphasis removed; nothing else changed) and stay in English as a quote. They remain under
 // CC BY-SA 4.0. Everything else is ours and translated. The review questions are ours (the guide
 // has none). CWE names are MITRE's (cwe.mitre.org).
 import { tk } from '../i18n';
-import { HACK_META, type HackMeta } from './hack-track';
+import { HACK_META, ISTG_SOURCE, type HackMeta } from './hack-track';
 
 export { ISTG_SOURCE } from './hack-track';
 
@@ -16,7 +15,7 @@ export interface HackQuestion { q: string; a: string }
 export interface HackContent {
   scenario: string;
   /** The guide's test cases this lesson follows (IDs and titles as the guide has them). */
-  cases: { id: string; title: string }[];
+  cases: { id: string; title: string; url?: string }[];
   /** The guide's required access levels for them. */
   access: { physical: string; auth: string };
   objectives: string[];
@@ -26,6 +25,9 @@ export interface HackContent {
   original: string[];
   /** The guide's remediation for the test case (English quote). */
   remediation: string;
+  quoteSource?: string;
+  remediationSource?: string;
+  emb3d?: { id: string; summary: string }[];
   task: string;
   /** The weakness behind it, if there is one (MITRE CWE id and name). */
   cwe: { id: string; name: string }[];
@@ -41,6 +43,22 @@ const INFO_002 = { id: 'ISTG-INT[UART]-INFO-002', title: 'Disclosure of Sensitiv
 const AUTHZ_001 = { id: 'ISTG-INT[UART]-AUTHZ-001', title: 'Unauthenticated Access to Serial Console' };
 const AUTHZ_002 = { id: 'ISTG-INT[UART]-AUTHZ-002', title: 'Bootloader Interrupt via Serial Console' };
 const INPV_001 = { id: 'ISTG-INT[UART]-INPV-001', title: 'Command Injection via Serial Interface' };
+const ISTG_CHAPTERS = 'https://github.com/OWASP/owasp-istg/blob/main/src/03_test_cases';
+const BOOT_CASE = { ...AUTHZ_002, url: ISTG_SOURCE.url + '#bootloader-interrupt-via-serial-console-istg-intuart-authz-002' };
+const MEM_IMAGE = {
+  id: 'ISTG-MEM-INFO-001', title: 'Disclosure of Source Code and Binaries',
+  url: ISTG_CHAPTERS + '/memory/README.md#disclosure-of-source-code-and-binaries-istg-mem-info-001',
+};
+const MEM_SECRETS = {
+  id: 'ISTG-MEM-SCRT-001', title: 'Unencrypted Storage of Secrets',
+  url: ISTG_CHAPTERS + '/memory/README.md#unencrypted-storage-of-secrets-istg-mem-scrt-001',
+};
+const FW_SECRETS = {
+  id: 'ISTG-FW-SCRT-003', title: 'Usage of Hardcoded Secrets',
+  url: ISTG_CHAPTERS + '/firmware/README.md#usage-of-hardcoded-secrets-istg-fw-scrt-003',
+};
+
+const CAPTURE_RESET = tk('Switch to Inspect to use BOOT and RESET. Tap BOOT to hold it, tap RESET twice, then tap BOOT to release it. The UART leads stay connected.');
 const PA34 = { physical: 'PA-3 – PA-4', auth: 'AA-1' };
 
 const REM_INFO_001 = 'While the identification of UART interface parameters is not a vulnerability in itself, it is a prerequisite for further attacks. Manufacturers should depopulate UART headers and test point pads in production hardware and avoid silkscreen labeling that identifies debug interfaces. These measures increase the effort required for an attacker to locate and connect to the interface.';
@@ -280,6 +298,86 @@ export const CONTENT: HackContent[] = [
     questions: [
       { q: tk('Why does "ping 1.1.1.1; id" print the output of id?'), a: tk('The firmware runs "sh -c \'ping 1.1.1.1; id\'": the shell sees two commands and runs both.') },
       { q: tk('Would a filter that removes ";" fix it?'), a: tk('No: |, &&, ||, backticks, $( ) and new lines do the same. Do not pass input to a shell at all.') },
+    ],
+  },
+  {
+    scenario: 'hh-download-mode',
+    cases: [BOOT_CASE],
+    access: { physical: 'PA-4', auth: 'AA-1' },
+    objectives: [
+      tk('Distinguish a normal boot from ROM download mode in the serial log.'),
+      tk('Explain when the device samples the BOOT pin.'),
+    ],
+    points: [
+      CAPTURE_RESET,
+      tk('The serial log comes from the chip. The verification flag comes from the training bench.'),
+    ],
+    numbers: [{ label: tk('Adapter settings'), value: '3.3 V · 115200 Bd' }],
+    original: ['It must be determined whether the bootloader requires authentication to access its prompt or execute privileged commands.'],
+    remediation: 'Secure boot should additionally be implemented at the SoC level to verify the bootloader itself before execution.',
+    quoteSource: BOOT_CASE.url,
+    task: tk('Wire all three UART leads, enter download mode, and choose Verify download mode. Submit the flag the bench reveals.'),
+    cwe: [{ id: 'CWE-1191', name: 'On-Chip Debug and Test Interface With Improper Access Control' }],
+    emb3d: [{ id: 'TID-201', summary: tk('Review the bootloader and its recovery paths as part of the production security policy.') }],
+    fix: tk('Restrict production access to recovery functions and verify the boot chain. Use the platform’s separate protections for flash confidentiality.'),
+    questions: [
+      { q: tk('Why does BOOT alone leave the application running?'), a: tk('The chip reads the boot strap as it comes out of reset.') },
+      { q: tk('Does the download banner prove that flash can be read?'), a: tk('No. It identifies the startup mode. Readback policy is a separate control.') },
+    ],
+  },
+  {
+    scenario: 'hh-flash-capture',
+    cases: [BOOT_CASE, MEM_IMAGE],
+    access: { physical: 'PA-4', auth: 'AA-1' },
+    objectives: [
+      tk('Locate the factory application using the partition table.'),
+      tk('Identify the application from its decoded header.'),
+    ],
+    points: [
+      CAPTURE_RESET,
+      tk('The partition table locates each region. The application header identifies the build stored there.'),
+    ],
+    numbers: [{ label: tk('Partition table offset'), value: '0x8000' }, { label: tk('Adapter settings'), value: '3.3 V · 115200 Bd' }],
+    original: ['It must be checked if uncompiled source code can be identified within the device memory.'],
+    remediation: 'Since it is not possible to prevent reverse-engineering completely, measures to restrict access to the device memory in general should be implemented to reduce the attack surface.',
+    quoteSource: MEM_IMAGE.url,
+    task: tk('Capture the training flash, select the factory application, and submit its project name as the flag.'),
+    cwe: [{ id: 'CWE-1191', name: 'On-Chip Debug and Test Interface With Improper Access Control' }],
+    emb3d: [{ id: 'TID-115', summary: tk('An exposed hardware port can disclose firmware or device data.') }],
+    fix: tk('Restrict firmware readback in production and protect firmware confidentiality separately from boot integrity.'),
+    questions: [
+      { q: tk('Where did the viewer get the factory application’s offset?'), a: tk('It decoded the partition table from the captured bytes.') },
+      { q: tk('Does the partition table checksum keep its contents private?'), a: tk('No. It helps detect corruption. The entries are still readable.') },
+    ],
+  },
+  {
+    scenario: 'hh-flash-secrets',
+    cases: [MEM_SECRETS, FW_SECRETS],
+    access: { physical: 'PA-4', auth: 'AA-1' },
+    objectives: [
+      tk('Find a plaintext Wi-Fi credential in the decoded NVS records.'),
+      tk('Recognize a hardcoded test key in the application’s printable strings.'),
+    ],
+    points: [
+      CAPTURE_RESET,
+      tk('NVS stands for non-volatile storage. It can hold settings that survive a power cycle.'),
+      tk('A build can expose a secret in its own strings even if the settings partition is protected.'),
+    ],
+    numbers: [{ label: tk('Adapter settings'), value: '3.3 V · 115200 Bd' }],
+    original: ['By searching the contents of the device memory, it must be determined whether it includes secrets in plaintext form.'],
+    remediation: 'Secrets should not be hard-coded into the source code.',
+    quoteSource: MEM_SECRETS.url,
+    remediationSource: FW_SECRETS.url,
+    task: tk('In the training capture, inspect the factory image’s printable strings and the decoded NVS records. Submit the Wi-Fi password as the flag.'),
+    cwe: [
+      { id: 'CWE-312', name: 'Cleartext Storage of Sensitive Information' },
+      { id: 'CWE-798', name: 'Use of Hard-coded Credentials' },
+    ],
+    emb3d: [{ id: 'TID-108', summary: tk('A copy of non-volatile storage can expose any secrets left in plaintext.') }],
+    fix: tk('Use protected storage for provisioned secrets, issue a separate credential per device, and keep shared keys out of firmware builds.'),
+    questions: [
+      { q: tk('What is the difference between the two exposed credentials?'), a: tk('The Wi-Fi password is a saved setting. The test API key is part of the application build.') },
+      { q: tk('Would encrypting NVS also hide the key in the application?'), a: tk('No. Remove the hardcoded key and provision credentials through protected storage.') },
     ],
   },
 ];

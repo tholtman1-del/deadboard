@@ -7,9 +7,9 @@ import type { HackLesson } from '../lessons/istg';
 type Esc = (s: string) => string;
 
 /** The guide's credit, as CC BY-SA 4.0 asks: title, authors, licence, link, what was changed. */
-export function istgCredit(esc: Esc): string {
+export function istgCredit(esc: Esc, source = ISTG_SOURCE.url): string {
   return t('Quoted from {doc} by {authors}, licensed {licence}. Markdown links and emphasis removed; nothing else changed. These quotes stay under {licence}.', {
-    doc: `<a href="${esc(ISTG_SOURCE.url)}" target="_blank" rel="noopener">OWASP ISTG v1.0.1</a>`,
+    doc: `<a href="${esc(source)}" target="_blank" rel="noopener">OWASP ISTG v1.0.1</a>`,
     authors: esc(ISTG_SOURCE.authors),
     licence: `<a href="${esc(ISTG_SOURCE.licenceUrl)}" target="_blank" rel="noopener">${esc(ISTG_SOURCE.licence)}</a>`,
   });
@@ -17,7 +17,7 @@ export function istgCredit(esc: Esc): string {
 
 const casesHtml = (l: HackLesson, esc: Esc) => `
   <div class="hack-cases">
-    ${l.cases.map((c) => `<div class="hack-case"><span class="mono">${esc(c.id)}</span> <span>${esc(c.title)}</span></div>`).join('')}
+    ${l.cases.map((c) => `<div class="hack-case">${c.url ? `<a class="mono" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.id)}</a>` : `<span class="mono">${esc(c.id)}</span>`} <span>${esc(c.title)}</span></div>`).join('')}
     <div class="hack-access muted">${t('Required access: physical {pa}, authorization {aa}', { pa: esc(l.access.physical), aa: esc(l.access.auth) })}</div>
   </div>`;
 
@@ -36,7 +36,7 @@ export function hackBriefHtml(l: HackLesson, esc: Esc, phone: boolean): string {
       <details class="lesson-orig">
         <summary>${t('Read the original text (English)')}</summary>
         ${l.original.map((p) => `<p>${esc(p)}</p>`).join('')}
-        <p class="muted">${istgCredit(esc)}</p>
+        <p class="muted">${istgCredit(esc, l.quoteSource)}</p>
       </details>
     </div>`;
 }
@@ -59,11 +59,12 @@ export function hackDebriefHtml(l: HackLesson, r: HackResult, esc: Esc, quiz: Re
       </div>
       ${casesHtml(l, esc)}
       ${l.cwe.length ? `<div class="hack-cwe"><div class="sub">${t('The weakness')}</div><ul>${l.cwe.map((c) => `<li><a href="https://cwe.mitre.org/data/definitions/${esc(c.id.replace('CWE-', ''))}.html" target="_blank" rel="noopener" class="mono">${esc(c.id)}</a> ${esc(c.name)}</li>`).join('')}</ul></div>` : ''}
+      ${l.emb3d?.length ? `<div class="hack-cwe"><div class="sub">MITRE EMB3D</div><ul>${l.emb3d.map(({ id, summary }) => `<li><a href="https://emb3d.mitre.org/threats/${esc(id)}.html" target="_blank" rel="noopener" class="mono">${esc(id)}</a> ${esc(t(summary))}</li>`).join('')}</ul></div>` : ''}
       <div class="lesson-task"><b>${t('How the designer closes it')}</b><span>${esc(t(l.fix))}</span></div>
       <details class="lesson-orig">
         <summary>${t('Remediation, in the guide\'s words (English)')}</summary>
         <p>${esc(l.remediation)}</p>
-        <p class="muted">${istgCredit(esc)}</p>
+        <p class="muted">${istgCredit(esc, l.remediationSource ?? l.quoteSource)}</p>
       </details>
       <div class="ins-qs">
         <div class="card-title">${t('Check yourself')} <span class="muted">${t('Answer in your head, then open the answer.')}</span> <span class="mono muted ins-qcount">${t('{n} of {total} known', { n: known, total: l.questions.length })}</span></div>

@@ -5,6 +5,7 @@
 // high, and the strapping pins are read at reset from their solved voltages (a floating pin reads
 // its internal pull). The firmware itself is ours (training firmware); log formats follow the
 // public vendor documentation each scenario cites.
+import type { FlashSpec } from './flash';
 import { UartLine, receive } from './uart';
 
 export type Step =
@@ -62,6 +63,11 @@ export interface StrapSpec {
   vih: number;
 }
 
+export type TrainingCapture = { console: string } & (
+  | { kind: 'confirmation'; flag: string }
+  | { kind: 'flash'; image: FlashSpec; tableOffset: number }
+);
+
 export interface DeviceSpec {
   /** Reference of the chip that runs the firmware. */
   mcu: string;
@@ -80,6 +86,7 @@ export interface DeviceSpec {
   };
   boot: Step[];
   shells: Record<string, Shell>;
+  trainingCapture?: TrainingCapture;
   /** Where the log formats and pin facts come from (shown in the lesson). */
   source?: string;
 }

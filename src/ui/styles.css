@@ -2036,3 +2036,16 @@ body.is-mobile .loadout-bar select { flex: 1 1 auto; width: auto; max-width: non
 .wp-svg .lp-butter { fill: #e8d48a; }
 .wp-svg .lp-tick { stroke: var(--text-2); stroke-width: 1; }
 .wp-svg .lp-lbl { fill: var(--text-2); font: 11px var(--mono); }
+
+.ser-fold { margin: 6px 8px; }
+.ser-fold summary { cursor: pointer; }
+.ser-capture { display: grid; gap: 6px; margin: 6px 8px; justify-items: start; }
+.flash-dialog { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; }
+.flash-dialog:not([open]) { display: none; }
+.flash-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.flash-dialog .modal-head { position: sticky; top: 0; cursor: default; background: var(--surface); z-index: 1; }
+.flash-viewer { min-width: 0; padding: 12px; overflow-wrap: anywhere; }
+.flash-viewer > * + * { margin-top: 6px; }
+.flash-viewer dd { margin: 0 0 6px; }
+.flash-viewer summary { cursor: pointer; }
+.flash-bytes { max-height: 12em; overflow: auto; margin: 6px 0; font-family: var(--mono); white-space: pre; }

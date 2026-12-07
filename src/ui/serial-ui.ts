@@ -5,6 +5,7 @@
 import { t } from '../i18n';
 import type { Side, V2 } from '../types';
 import { DeviceRun, type DeviceSpec, type Inputs } from '../device/firmware';
+import { buildFlash } from '../device/flash';
 import { BAUD_RATES, UartLine, highFraction, receive } from '../device/uart';
 
 export type Lead = 'gnd' | 'rxd' | 'txd';
@@ -25,6 +26,10 @@ export function clampCurrent(adapterV: number, vdd: number): number {
   return Math.max(0, (adapterV - (vdd + CLAMP.vf)) / CLAMP.rOut);
 }
 
+export type BenchCapture =
+  | { kind: 'confirmation'; flag: string }
+  | { kind: 'flash'; bytes: Uint8Array; tableOffset: number };
+
 const TERM_MAX = 12000;
 
 export class SerialBench {
@@ -42,6 +47,9 @@ export class SerialBench {
   /** The adapter drove a powered or unpowered board's input at 5 V (the lesson's finding), and the worst current. */
   overvolt: { seconds: number; amps: number } | null = null;
   private lastVdd = 0;
+  private heldInReset = false;
+  private resetBoot = false;
+  private capture: BenchCapture | null = null;
   /** Scope capture: the trigger time of the burst on screen. */
   private trig = -1;
 
@@ -68,10 +76,36 @@ export class SerialBench {
   /** The chip hears the adapter: TXD on its RX and a common ground. */
   get talking() { return this.grounded && this.on('txd', this.spec.uart.rx); }
 
+  get captured() { return this.capture; }
+
+  get canCapture() {
+    const spec = this.spec.trainingCapture;
+    return !!spec && !this.capture && this.resetBoot && this.dev.console === spec.console
+      && this.hearing && this.talking && this.volts <= this.spec.uart.rxMax && this.baud === this.dev.baud;
+  }
+
+  /** Releases a built-in exercise artifact once the simulated bench meets its conditions. */
+  takeCapture(): BenchCapture | null {
+    if (!this.canCapture) return null;
+    const spec = this.spec.trainingCapture!;
+    this.capture = spec.kind === 'confirmation' ? { kind: spec.kind, flag: spec.flag }
+      : { kind: spec.kind, tableOffset: spec.tableOffset, bytes: buildFlash(spec.image) };
+    return this.capture;
+  }
+
   /** Power, reset and straps from the solved circuit. */
   power(now: number, inp: Inputs) {
     this.lastVdd = inp.vdd ?? 0;
+    const boots = this.dev.boots;
     this.dev.update(now, inp);
+    if (!this.spec.trainingCapture) return;
+    if (this.dev.boots !== boots) {
+      this.resetBoot = this.heldInReset;
+      this.heldInReset = false;
+    } else if (!this.dev.running) {
+      const { vmin, vmax } = this.spec.supply;
+      this.heldInReset = this.lastVdd >= vmin && this.lastVdd <= vmax;
+    }
   }
 
   /** Advances the device and the adapter to `now`; true when the terminal changed. */
@@ -167,6 +201,7 @@ export function serialCardHtml(s: SerialBench, esc: (x: string) => string, phone
     const [r, g, b] = LEAD_RGB[l];
     return `<button class="ser-lead ${s.active === l ? 'on' : ''}" data-ser-lead="${l}" title="${t('Clip this lead next')}"><i style="background:rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})"></i><b>${LEAD_NAME[l]}</b><span>${c ? esc(c.label) : t('free')}</span>${c ? `<span class="ser-x" data-ser-unclip="${l}" title="${t('Remove')}">×</span>` : ''}</button>`;
   };
+  const terminal = `<pre class="ser-term" aria-live="off" aria-label="${t('Terminal')}">${esc(s.term) || `<span class="muted">${phone ? t('Terminal: nothing received yet') : t('Terminal: nothing received yet. Bytes the adapter receives appear here.')}</span>`}</pre>`;
   return `
     <div class="psu-card serial-card">
       <div class="psu-head">
@@ -178,13 +213,19 @@ export function serialCardHtml(s: SerialBench, esc: (x: string) => string, phone
         </div>
       </div>
       <div class="ser-leads">${LEADS.map(lead).join('')}</div>
-      <pre class="ser-term" aria-live="off" aria-label="${t('Terminal')}">${esc(s.term) || `<span class="muted">${phone ? t('Terminal: nothing received yet') : t('Terminal: nothing received yet. Bytes the adapter receives appear here.')}</span>`}</pre>
-      <form class="ser-in" data-ser-form>
+      ${phone && s.spec.trainingCapture ? `<details class="ser-fold"><summary>${t('Terminal')}</summary>${terminal}</details>` : terminal}
+      ${s.spec.trainingCapture ? '' : `<form class="ser-in" data-ser-form>
         <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t('Send to the device')}" placeholder="${t('Type, Enter sends')}" />
         <button class="btn sm" type="submit">${t('Send')}</button>
         <button class="btn sm ghost" type="button" data-ser-ctrlc title="${t('Send Ctrl+C')}">^C</button>
         <button class="btn sm ghost" type="button" data-ser-clear>${t('Clear')}</button>
-      </form>
+      </form>`}
+      ${s.spec.trainingCapture ? `<div class="ser-capture">
+        <button type="button" class="btn sm" data-ser-capture ${s.canCapture ? '' : 'disabled'} ${s.captured ? 'hidden' : ''}>${s.spec.trainingCapture.kind === 'confirmation' ? t('Verify download mode') : t('Capture training flash')}</button>
+        ${s.captured ? '' : `<span class="muted">${t('Requires download mode and all three leads at 3.3 V.')}</span>`}
+        ${s.captured?.kind === 'flash' ? `<button type="button" class="btn sm" data-ser-image>${t('Open flash image')}</button>` : ''}
+        ${s.captured?.kind === 'confirmation' ? `<output class="mono">${esc(s.captured.flag)}</output>` : ''}
+      </div>` : ''}
       ${st.text ? `<div class="psu-state ${st.warn ? 'warn' : 'muted'}">${esc(st.text)}</div>` : ''}
     </div>`;
 }

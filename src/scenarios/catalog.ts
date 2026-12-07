@@ -113,6 +113,10 @@ export const BOARD_INFO: Record<string, BoardInfo> = {
   'hh-root-shell': { level: 3.0, teaches: ['tool:uart'] },
   'hh-autoboot': { level: 3.4, teaches: ['tool:uart', 'part:button'] },
   'hh-injection': { level: 3.8, teaches: ['tool:uart'] },
+  // Hardware hacking course, Module B (levels estimated by the same rubric).
+  'hh-download-mode': { level: 3.8, symptom: tk('Two boot paths on one board'), teaches: ['tool:uart', 'part:button'] },
+  'hh-flash-capture': { level: 4, symptom: tk('Find the factory app'), teaches: ['tool:uart'] },
+  'hh-flash-secrets': { level: 4, symptom: tk('Credentials in plaintext'), teaches: ['tool:uart'] },
   'hr-clean-inspect': { level: 2.2, symptom: tk('Reworked, both LEDs dark, left a mess'), teaches: ['tool:wick', 'tool:ipa', 'fault:bridge'] },
   'demo-olimex-esp32-devkit-lipo': { level: 4.4, teaches: ['part:schottky', 'part:charger', 'part:mcu'] },
   'demo-rana-tadpole-v1': { level: 4.7, teaches: ['part:ldo'] },

@@ -64,7 +64,7 @@ function tutCheckState(
 
 async function run() {
   const scenarios = await builtinScenarios();
-  assertEq(scenarios.length, 38, 'Expected 38 built-in scenarios (12 + 19 soldering-track + 7 hardware hacking boards)');
+  assertEq(scenarios.length, 41, 'Expected 41 built-in scenarios (12 + 19 soldering-track + 10 hardware hacking boards)');
 
   for (const id of TUTORIAL_SCENARIO_IDS) {
     const steps = getTutorialSteps(id);

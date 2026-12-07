@@ -328,7 +328,7 @@ export interface AppHeader { magicOk: boolean; segments: { addr: number; len: nu
 
 /** Reads an app image's header and description (what `esptool.py image_info` shows). */
 export function readAppHeader(img: Uint8Array): AppHeader | null {
-  if (img[0] !== 0xe9) return null;
+  if (img.length < 36 || img[0] !== 0xe9) return null;
   const dv = new DataView(img.buffer, img.byteOffset, img.byteLength);
   const n = img[1];
   const segments: AppHeader['segments'] = [];

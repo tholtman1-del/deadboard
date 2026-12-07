@@ -27,6 +27,9 @@ const CAPTION: Record<string, string> = {
   'hh-root-shell': 'root@plug:~# id',
   'hh-autoboot': 'Hit any key to stop autoboot: 3',
   'hh-injection': 'plug> ping 1.1.1.1; id',
+  'hh-download-mode': 'boot:0x4 (DOWNLOAD)',
+  'hh-flash-capture': '0x008000  aa 50 ...',
+  'hh-flash-secrets': 'nvs / wifi / password',
 };
 
 async function main() {
