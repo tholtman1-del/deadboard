@@ -6,6 +6,7 @@ import { Builder } from './builder';
 import { setReference } from './reference';
 import { realisticScenarios } from './realistic';
 import { solderingScenarios } from './soldering';
+import { hackingScenarios } from './hacking';
 
 async function finalize(id: string, meta: ScenarioMeta, b: Board, objectives: Objective[], flag: string, sabotage: (b: Board) => void): Promise<Scenario> {
   const lock = await lockFlag(flag, topology(b, buildConnectivity(b), id));
@@ -336,7 +337,7 @@ async function transistorSwitch(): Promise<Scenario> {
 }
 
 export async function builtinScenarios(): Promise<Scenario[]> {
-  const [base, extra, soldering] = await Promise.all([
+  const [base, extra, soldering, hacking] = await Promise.all([
     Promise.all([
       firstLight(),
       tutColdJoint(),
@@ -351,6 +352,7 @@ export async function builtinScenarios(): Promise<Scenario[]> {
     ]),
     realisticScenarios(),
     solderingScenarios(),
+    hackingScenarios(),
   ]);
-  return [...base, ...extra, ...soldering];
+  return [...base, ...extra, ...soldering, ...hacking];
 }

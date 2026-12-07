@@ -275,4 +275,12 @@ export interface Scenario {
   generated?: { from: string; title: string };
   /** Import checks that failed (nets joined or split, counts off); set by importers, not saved. */
   importWarnings?: string[];
+  /** What the board's firmware does at its pins (src/device/firmware.ts): boot log, consoles. */
+  device?: import('./device/firmware').DeviceSpec;
+  /**
+   * A security lesson's answer (the hardware hacking course): the flag, encrypted with a key from
+   * the answer the learner finds (a pinout, or the flag itself read off the device). Not a repair:
+   * nothing on the board has to change.
+   */
+  answer?: { kind: 'pinout' | 'flag'; lock: FlagLock };
 }

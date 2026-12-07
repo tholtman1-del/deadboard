@@ -141,7 +141,8 @@ async function run() {
 
     // soldering-track lessons are left out: their lesson names the bad joints, so the app shows no
     // «Where to look?» there (on two of them a resistive joint at the supply or a transistor ranks 4th)
-    const boards = scenarios.filter((sc) => !lessonMeta(sc.id)).map((sc) => ({ title: sc.meta.title, reference: referenceBoard(sc)!, objectives: sc.objectives, solver: sc.solver ?? 'spice' as const }));
+    // hardware hacking boards too: nothing on them is broken (no reference board)
+    const boards = scenarios.filter((sc) => !lessonMeta(sc.id) && !sc.answer).map((sc) => ({ title: sc.meta.title, reference: referenceBoard(sc)!, objectives: sc.objectives, solver: sc.solver ?? 'spice' as const }));
     const r = recallTest(boards, OFFICIAL_RULES);
     assert(r.visible >= 100 && r.hits === r.visible && r.invented === 0 && r.none === 0, `official rules: recall ${r.hits}/${r.visible}, none ${r.none}, invented ${r.invented}; missed ${r.misses.map((m) => `${m.board} ${m.ref} ${m.fault} (top ${m.top.join(',')})`).join('; ')}`);
 

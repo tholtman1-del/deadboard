@@ -27,6 +27,9 @@ export class Builder {
     return comp;
   }
 
+  /** Any part, drawn by the caller (SMD chips, modules, connectors the helpers below don't cover). */
+  part(c: CompInit): Component { return this.comp(c); }
+
   resistor(ref: string, ohms: number, at: V2, r = 0, pitch = 10.16) {
     return this.comp({
       ref, kind: 'resistor', value: ohms, at, rot: r,

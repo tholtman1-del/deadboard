@@ -68,6 +68,8 @@ The platform's security model is in `docs/MOD_PLATFORM.md`. Keep these true:
 - **The host decides**: permissions are checked in `host.ts`, results are sanitised
   (`netlist.ts` `simFromResult`, `panels.ts`), importer output goes through the app's importers.
 - **Flags** unlock from the repaired board's topology (`src/crypto.ts`), never from a solver result.
+  Exception: the built-in hardware hacking boards lock theirs with the answer (`Scenario.answer`, see
+  `docs/MOD_PLATFORM.md` → Answer locks); files and mods can't carry `answer` or `device`.
 - New item types: parse and validate in `src/mods/<type>.ts`, add the key to `mods.ts`
   (`KNOWN_KEYS`, the manifest, the patch-field table), apply in `loadMods()` in `app.ts`, add a
   bench check, tests, the reference page and the agents page.

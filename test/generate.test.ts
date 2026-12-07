@@ -108,6 +108,7 @@ async function check(parent: Scenario, good: Board, solver: Solver, faults: numb
 const kinds = new Set<string>();
 const all = await builtinScenarios();
 for (const sc of all) {
+  if (sc.answer) continue; // a hardware hacking board: nothing on it is broken, the lesson asks for an answer
   assert(FIXES[sc.id], `${sc.id}: add how a player repairs it to FIXES`);
   for (const solver of ['fast', 'spice'] as Solver[]) {
     if (sc.solver && sc.solver !== solver) continue;

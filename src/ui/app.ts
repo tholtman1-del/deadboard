@@ -16,7 +16,7 @@ import { boardToCircuit } from '../spice/board';
 import { writeSpice } from '../spice/netlist';
 import { netAt, pickAt, type PickHit } from '../pick';
 import { objectiveLabel, runSolver, verifyScenario, type Solver, type VerifyResult } from '../verify';
-import { lockFlag, packText, topology, unpackText } from '../crypto';
+import { lockFlag, packText, topology, unlockFlag, unpackText } from '../crypto';
 import { serializeScenario } from '../io/format';
 import { importScenarioOrPcb } from '../io/kicad';
 import { MOD_FORMAT, itemAddress, type LoadedMod, type ModBoard, type ModManifest } from '../mods/mods';
@@ -69,6 +69,11 @@ import { START_PREP, wireMeasureHtml, wirePrepHtml, wirePreviewSvg } from './wir
 import { COATINGS, COAT_TESTS, ID_TYPES, METHODS, applyCoating, coatingName, methodName, observe, removeCoating, workable, type CoatMethod, type CoatTest, type CoatingType } from '../coating';
 import { SOLDERING_TRACK_IDS } from '../scenarios/soldering';
 import { debriefHtml, lessonAccepted, lessonBriefHtml } from './lesson-ui';
+import { COURSES, courseOf, lessonNumber, type Course } from '../lessons/courses';
+import { hackMeta } from '../lessons/hack-track';
+import { LEADS, LEAD_RGB, SerialBench, serialCardHtml, type Lead } from './serial-ui';
+import { hackBriefHtml, hackDebriefHtml, type HackResult } from './hack-lesson-ui';
+import { pinoutKey } from '../scenarios/hacking';
 import { glossaryItemsHtml, guideHtml, type ReviewFilter } from './guide-ui';
 import { Renderer, type RendererKind, type VizMode } from '../render/renderer';
 import { NoAdapterError, NoRendererError, gpuDiagnosis, webGlInfo } from '../render/gpuprobe';
@@ -88,7 +93,7 @@ import { beginnerPrimerHtml, CHALLENGE_TRACK_IDS, lessonDock, TUTORIAL_SCENARIO_
 import { TOOL_SHORT, TOOL_TIP_PHONE, TouchGestures, splitLead, touchCopy, wantsMobileLayout } from './touch';
 import { cursorStops, describeAt, stepToward } from './boardcursor';
 
-type ToolId = 'inspect' | 'dmm' | 'iron' | 'wick' | 'flip180' | 'jumper' | 'knife' | 'replace' | 'freeze' | 'ipa' | 'press' | 'hotair' | 'scope' | 'rosin' | 'extract' | 'shunt' | 'staple' | 'decoat' | 'coat' | 'padfix' | 'coatest' | 'hookup' | 'pliers' | 'laminate';
+type ToolId = 'inspect' | 'dmm' | 'iron' | 'wick' | 'flip180' | 'jumper' | 'knife' | 'replace' | 'freeze' | 'ipa' | 'press' | 'hotair' | 'scope' | 'rosin' | 'extract' | 'shunt' | 'staple' | 'decoat' | 'coat' | 'padfix' | 'coatest' | 'hookup' | 'pliers' | 'laminate' | 'uart';
 type PanelTab = 'mission' | 'inspect' | 'studio' | 'mods';
 type DmmMode = 'V' | 'OHM' | 'DIODE' | 'CAP' | 'AMP';
 
@@ -123,6 +128,7 @@ const TOOLS: { id: ToolId; key: string; ico: string; lbl: string; tip: string }[
   { id: 'hookup', key: 'w', ico: 'hookup', lbl: tk('Hook-up wire'), tip: tk('Wire terminals together the 2M way (turret, hook, pierced tab, solder cup): click a terminal and prepare that end, then the other terminal') },
   { id: 'pliers', key: 'l', ico: 'pliers', lbl: tk('Lead pliers'), tip: tk('Straighten a clinched lead (click its pad): duckbill pliers turn it 15° to break the sweat joint, then it is straightened. Wick its surface solder off first') },
   { id: 'laminate', key: 'a', ico: 'mill', lbl: tk('Laminate repair'), tip: tk('Repair burned board laminate with a surface patch (click the burn): excavate with a ball mill, straight-wall, undercut and bevel, then fill with epoxy, cure, level and buttercoat') },
+  { id: 'uart', key: 'n', ico: 'serial', lbl: tk('USB-UART adapter'), tip: tk('Clip the adapter\'s leads on the board (GND, RXD, TXD, in turn) and talk to the chip\'s serial port in its terminal') },
   { id: 'shunt', key: 's', ico: 'clip', lbl: tk('Thermal shunt'), tip: tk('Clip a heat sink on a through-hole lead (click its pad) so the part stays cool while you solder; click again to take it off') },
 ];
 
@@ -132,15 +138,19 @@ const TOOLS: { id: ToolId; key: string; ico: string; lbl: string; tip: string }[
  * palette, so the dock stays short enough to fit a laptop screen. Keys always work.
  */
 const HIREL_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['extract', 'staple', 'padfix', 'coatest', 'decoat', 'coat', 'hookup', 'pliers', 'laminate', 'shunt']);
+/** The hardware hacking course's tools: pinned, like the 2M tools, only where a lesson teaches them. */
+const HACK_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['uart']);
+const COURSE_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>([...HIREL_TOOLS, ...HACK_TOOLS]);
 const TOOL_GROUPS: { label: string; ids: ToolId[] }[] = [
-  { label: tk('Bench'), ids: TOOLS.filter((x) => !HIREL_TOOLS.has(x.id)).map((x) => x.id) },
+  { label: tk('Bench'), ids: TOOLS.filter((x) => !COURSE_TOOLS.has(x.id)).map((x) => x.id) },
   { label: tk('High-reliability rework (2M)'), ids: TOOLS.filter((x) => HIREL_TOOLS.has(x.id)).map((x) => x.id) },
+  { label: tk('Hardware hacking'), ids: TOOLS.filter((x) => HACK_TOOLS.has(x.id)).map((x) => x.id) },
 ];
 
 /** Board kinds in the picker's Type filter. */
-type BoardKind = 'tutorial' | 'track' | 'handmade' | 'open' | 'mod' | 'custom';
+type BoardKind = 'tutorial' | 'track' | 'hack' | 'handmade' | 'open' | 'mod' | 'custom';
 const KIND_LABEL: Record<BoardKind, string> = {
-  tutorial: tk('Tutorial'), track: tk('Soldering course'), handmade: tk('Hand-made'), open: tk('Open hardware'), mod: tk('Mod'), custom: tk('Imported or your own'),
+  tutorial: tk('Tutorial'), track: tk('Soldering course'), hack: tk('Hardware hacking course'), handmade: tk('Hand-made'), open: tk('Open hardware'), mod: tk('Mod'), custom: tk('Imported or your own'),
 };
 
 const LED_COLOR_NAMES: Record<LedColor, string> = {
@@ -282,6 +292,8 @@ export class PcbApp {
   private workHistory: ReworkHistory = { episodes: [], log: [] };
   /** The iron held on a joint (realistic rework): released on pointer / key up. */
   private ironHold: { src: { until: number; g: number }; start: number; where: string; el: HTMLElement | null; lift?: HTMLButtonElement; comp: Component; pad: number; vacuum: boolean; done: boolean; melted?: boolean; slow?: boolean } | null = null;
+  /** The hardware hacking lessons' text, once loaded (src/lessons/istg.ts is its own chunk). */
+  private istg: typeof import('../lessons/istg') | null = null;
   /** The lesson text module, once loaded (src/lessons/neets14.ts is its own chunk). */
   private neets: typeof import('../lessons/neets14') | null = null;
   /** The soldering course's guide (about, safety, glossary, reference, drill, review): open tab, glossary search, where Close returns to. */
@@ -294,6 +306,16 @@ export class PcbApp {
   private showLesson: 'brief' | 'debrief' | null = null;
   private lastInspection: Inspection | null = null;
   /** Soldering-track boards whose work passed inspection. */
+  /** The serial bench of a board with firmware (Scenario.device): device, adapter, terminal. */
+  private serial: SerialBench | null = null;
+  private serialBoxEl!: HTMLElement;
+  private serialClock = 0;
+  /** The hardware hacking course: lessons whose answer was found (and kept the lesson's rule). */
+  private hackPassed = new Set<string>(((): string[] => { try { return JSON.parse(localStorage.getItem('pcbfix_hack_passed') ?? '[]'); } catch { return []; } })());
+  /** The last answer on this board: its flag and the lesson's verdict. */
+  private hackResult: HackResult | null = null;
+  /** Pinout picks in the lesson card (pin 1–4). */
+  private pinPick: string[] = ['', '', '', ''];
   private trackAccepted = new Set<string>(((): string[] => { try { return JSON.parse(localStorage.getItem('pcbfix_track_accepted') ?? '[]'); } catch { return []; } })());
   private preheatTemp = 0;
   private intermittentClock = 0;
@@ -1055,9 +1077,9 @@ export class PcbApp {
             <button class="m-vbtn" id="m-mode" title="2D / 3D"></button>
             <button class="m-vbtn" id="m-flip" title="${t('Top / Bottom side')}"></button>
           </div>
-          <div class="m-hud">${this.rotateHintHtml()}<div id="scope-box"></div><div id="psu-box"></div><div id="dmm-box"></div></div>` : `
+          <div class="m-hud">${this.rotateHintHtml()}<div id="serial-box"></div><div id="scope-box"></div><div id="psu-box"></div><div id="dmm-box"></div></div>` : `
           <div class="hud-bottom-left"><div id="dmm-box"></div></div>
-          <div class="hud-bottom-right"><div id="scope-box"></div><div id="psu-box"></div></div>`}
+          <div class="hud-bottom-right"><div id="serial-box"></div><div id="scope-box"></div><div id="psu-box"></div></div>`}
           <div class="toast-stack" id="toasts" role="status" aria-live="polite"></div>
           <div class="sr-only" id="sr-live" role="status" aria-live="polite" aria-atomic="true"></div>
         </main>
@@ -1096,6 +1118,7 @@ export class PcbApp {
     this.dmmBoxEl = this.mount.querySelector('#dmm-box')!;
     this.psuBoxEl = this.mount.querySelector('#psu-box')!;
     this.scopeBoxEl = this.mount.querySelector('#scope-box')!;
+    this.serialBoxEl = this.mount.querySelector('#serial-box')!;
     this.tutBoxEl = this.mount.querySelector('#tut-box')!;
     this.hudTopEl = this.mount.querySelector('#hud-top')!;
     this.toastEl = this.mount.querySelector('#toasts')!;
@@ -2470,6 +2493,11 @@ export class PcbApp {
     this.lastVerify = null;
     this.revealedFlag = null;
     this.compSearch = '';
+    const hm = hackMeta(sc.id);
+    this.serial = sc.device ? new SerialBench(sc.device, hm?.adapter ?? { volts: 3.3, baud: sc.device.uart.baud }) : null;
+    this.hackResult = null;
+    this.pinPick = ['', '', '', ''];
+    this.renderSerial();
     this.powerOn = true;
     this.boot.powerOff(); // a new board powers up from scratch
     if (sc.solver && sc.solver !== this.solver) {
@@ -2543,7 +2571,7 @@ export class PcbApp {
     } else {
       if (this.savedRework) { this.reworkMode = this.savedRework; this.savedRework = null; this.setRework(this.reworkValue()); }
       if (this.savedEsd) { this.setEsd(this.savedEsd); this.savedEsd = null; }
-      if (this.showLesson) this.showLesson = null;
+      this.showLesson = hackMeta(sc.id) ? 'brief' : null;
     }
   }
 
@@ -2866,6 +2894,7 @@ export class PcbApp {
   /** Solved voltage at the scope probe (undefined: no contact or no supply). */
   private probedVolts(): number | undefined {
     const p = this.scopeProbe;
+    if (p && p.net >= 0 && this.serial?.drives(this.conn.netNames[p.net])) return this.serial.meterVolts(performance.now() / 1000, 0.03);
     if (!p || p.net < 0 || !this.powerOn || !this.sim?.source) return this.powerOn ? undefined : 0;
     const k = this.sim.nodeOfNet.get(p.net);
     return k === undefined ? undefined : this.sim.V[k];
@@ -2903,6 +2932,92 @@ export class PcbApp {
       return k === undefined ? undefined : this.sim!.V[k];
     };
     return signalOn(this.conn.netNames[p.net], v, tree, volt, this.clockSupplyFor(p.net));
+  }
+
+  // ---------------- Serial bench (boards with firmware: Scenario.device) ----------------
+
+  /** Solved voltage of a net by name (undefined: no supply, or a floating net). */
+  private voltOf(name: string): number | undefined {
+    if (!this.powerOn || !this.sim?.source) return undefined;
+    const n = this.conn.netNames.indexOf(name);
+    const k = n >= 0 ? this.sim.nodeOfNet.get(n) : undefined;
+    return k === undefined ? undefined : this.sim.V[k];
+  }
+
+  /** The chip's supply, enable and strapping pins as the circuit has them now. */
+  private serialInputs() {
+    const d = this.serial!.spec;
+    const straps: Record<string, number | undefined> = {};
+    for (const st of d.straps ?? []) straps[st.net] = this.voltOf(st.net);
+    return { vdd: this.voltOf(d.supply.net), en: d.enable ? this.voltOf(d.enable.net) : undefined, straps };
+  }
+
+  private tickSerial(dt: number) {
+    const s = this.serial!, now = performance.now() / 1000;
+    s.power(now, this.serialInputs());
+    if (s.tick(now, dt)) this.renderSerialTerm();
+    this.serialClock += dt;
+    if (this.serialClock >= 0.25) {
+      this.serialClock = 0;
+      // a meter on a line the chip drives follows its data
+      if (this.probeRed && this.probeRed.net >= 0 && s.drives(this.conn.netNames[this.probeRed.net])) this.renderDmm();
+      const st = this.serialBoxEl.querySelector<HTMLElement>('[data-ser-status]');
+      const now2 = s.status();
+      if (st && st.textContent !== now2.text) this.renderSerial();
+    }
+  }
+
+  /** The adapter card: shown while the adapter tool is in hand or any lead is clipped. */
+  private renderSerial() {
+    const s = this.serial;
+    if (!this.serialBoxEl) return;
+    if (!s || (this.activeTool !== 'uart' && !LEADS.some((l) => s.leads[l]))) { this.serialBoxEl.innerHTML = ''; return; }
+    const focused = this.serialBoxEl.querySelector('input') === document.activeElement;
+    const typed = this.serialBoxEl.querySelector<HTMLInputElement>('.ser-in input')?.value ?? '';
+    this.serialBoxEl.innerHTML = serialCardHtml(s, (x) => this.esc(x), this.mobile).replace('<div class="psu-state', '<div data-ser-status class="psu-state');
+    const box = this.serialBoxEl;
+    const input = box.querySelector<HTMLInputElement>('.ser-in input')!;
+    input.value = typed;
+    if (focused) input.focus({ preventScroll: true });
+    this.renderSerialTerm();
+    box.querySelectorAll<HTMLElement>('[data-ser-lead]').forEach((b) => b.addEventListener('click', (e) => {
+      const un = (e.target as HTMLElement).closest<HTMLElement>('[data-ser-unclip]');
+      if (un) s.unclip(un.dataset.serUnclip as Lead);
+      else s.active = b.dataset.serLead as Lead;
+      if (this.activeTool !== 'uart') this.setTool('uart');
+      this.renderSerial();
+    }));
+    box.querySelectorAll<HTMLButtonElement>('[data-ser-volts]').forEach((b) => b.addEventListener('click', () => { s.volts = b.dataset.serVolts === '5' ? 5 : 3.3; sfxClick(); this.renderSerial(); }));
+    box.querySelector<HTMLSelectElement>('[data-ser-baud]')?.addEventListener('change', (e) => { s.baud = Number((e.target as HTMLSelectElement).value); this.renderSerial(); });
+    box.querySelector('[data-ser-close]')?.addEventListener('click', () => { for (const l of LEADS) s.leads[l] = null; s.active = 'gnd'; if (this.activeTool === 'uart') this.setTool('inspect'); this.renderSerial(); });
+    box.querySelector('[data-ser-form]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      s.send(input.value, performance.now() / 1000);
+      input.value = '';
+    });
+    box.querySelector('[data-ser-ctrlc]')?.addEventListener('click', () => s.sendCtrlC(performance.now() / 1000));
+    box.querySelector('[data-ser-clear]')?.addEventListener('click', () => { s.clear(); this.renderSerialTerm(); });
+    // typing in the terminal is not a tool shortcut
+    input.addEventListener('keydown', (e) => e.stopPropagation());
+  }
+
+  private renderSerialTerm() {
+    const pre = this.serialBoxEl?.querySelector<HTMLElement>('.ser-term');
+    if (!pre || !this.serial) return;
+    if (this.serial.term) pre.textContent = this.serial.term;
+    pre.scrollTop = pre.scrollHeight;
+  }
+
+  /** Clips the adapter's next lead where the board was clicked. */
+  private clipSerialLead(pt: V2, side: Side) {
+    if (!this.serial) { this.toast(t('Nothing on this board talks UART.'), 'info'); return; }
+    const hit = netAt(this.board, this.conn, pt, side, this.vizMode === 'xray');
+    if (!hit || hit.net < 0) { this.toast(t('No contact: clip the lead on a pad or a pin.'), 'warn'); return; }
+    const lead = this.serial.active;
+    this.serial.clip({ pos: [pt[0], pt[1]], side, net: hit.net, netName: this.conn.netNames[hit.net] ?? '', label: hit.label });
+    sfxClick();
+    this.toast(t('{lead} clipped on {where}', { lead: lead.toUpperCase(), where: hit.label }), 'info');
+    this.renderSerial();
   }
 
   private renderScope() {
@@ -2943,7 +3058,18 @@ export class PcbApp {
     const note = this.scopeBoxEl.querySelector<HTMLElement>('#sc-note')!;
     const label = this.scopeProbe.label;
     let ys: Float64Array, timeDiv: string;
-    if (this.scopeMode === 'roll' || !sig || sig.kind === 'dc') {
+    const probedName = this.scopeProbe.net >= 0 ? this.conn.netNames[this.scopeProbe.net] : '';
+    const uart = this.scopeMode === 'auto' && this.serial?.drives(probedName) ? this.serial.scopeTrace(performance.now() / 1000, 600) : null;
+    let minPulse: number | null = null;
+    if (uart) {
+      // a data line: a triggered capture of the latest burst (bit timing exact, levels 0 / VDD)
+      ys = uart.ys;
+      minPulse = uart.minPulse;
+      const perDiv = uart.span / 10;
+      timeDiv = `${perDiv >= 1e-3 ? `${+(perDiv * 1e3).toPrecision(3)} ms` : `${+(perDiv * 1e6).toPrecision(3)} µs`}/div · ${t('single')}`;
+      note.textContent = t('{net}: serial data, triggered on the last burst. Bit timing is exact; levels 0 / VDD, edges not modelled.', { net: probedName });
+      this.drawTrace(ctx, W, H, ys, null);
+    } else if (this.scopeMode === 'roll' || !sig || sig.kind === 'dc') {
       // roll: the probed net over the last 10 s, from successive solves (real simulated data)
       const t1 = performance.now() / 1000;
       const pts = this.scopeRoll.filter((s) => s.t >= t1 - 10);
@@ -2963,7 +3089,7 @@ export class PcbApp {
     for (const y of ys) { lo = Math.min(lo, y); hi = Math.max(hi, y); sum += y; }
     const avg = ys.length ? sum / ys.length : 0;
     meas.textContent = ys.length
-      ? `${label} · ${timeDiv} · avg ${avg.toFixed(3)} V · p-p ${(hi - lo).toFixed(3)} V${sig && sig.freq && this.scopeMode === 'auto' ? ` · f ${fmtHz(sig.freq)}` : ''}`
+      ? `${label} · ${timeDiv} · avg ${avg.toFixed(3)} V · p-p ${(hi - lo).toFixed(3)} V${minPulse ? ` · ${t('shortest pulse {us} µs', { us: (minPulse * 1e6).toFixed(2) })}` : ''}${!uart && sig && sig.freq && this.scopeMode === 'auto' ? ` · f ${fmtHz(sig.freq)}` : ''}`
       : `${label} · ${timeDiv}`;
   }
 
@@ -3212,6 +3338,13 @@ export class PcbApp {
   }
 
   private async runVerify() {
+    if (this.activeScenario.answer) {
+      this.toast(t('Nothing to repair on this board: find the answer and enter it in the lesson card (Overview).'), 'info');
+      this.activeTab = 'mission';
+      this.panelOpen = true;
+      this.renderUI();
+      return;
+    }
     this.recompute(false);
     const addr = this.modSolver;
     let res: VerifyResult;
@@ -3753,6 +3886,7 @@ export class PcbApp {
     });
     this.updateToolDock(); // a tool in use is always on the dock
     this.renderDmm();
+    this.renderSerial();
     this.renderTopHud();
     this.renderTutorial();
   }
@@ -4320,6 +4454,10 @@ export class PcbApp {
       } else this.toast(t('Rosin film applied — on a powered board it melts clear first where a part runs hot.'), 'info');
       return;
     }
+    if (this.activeTool === 'uart') {
+      this.clipSerialLead(pt, side);
+      return;
+    }
     if (this.activeTool === 'scope') {
       const hit = netAt(this.board, this.conn, pt, side, this.vizMode === 'xray');
       this.scopeProbe = { pos: [pt[0], pt[1]], side, net: hit?.net ?? -1, label: hit?.label ?? t('No contact') };
@@ -4797,9 +4935,17 @@ export class PcbApp {
     const tut = this.allTools || lessonsDone ? null : lessonDock(id);
     const extra = [this.activeTool, ...this.dockExtra];
     if (tut) return { tools: new Set([...tut.tools, ...extra]), fresh: tut.fresh, keep: new Set([...tut.tools, ...extra]), beginner: true };
-    const hirel = (sid: string) => (BOARD_INFO[sid]?.teaches ?? []).filter((k) => k.startsWith('tool:')).map((k) => k.slice(5) as ToolId).filter((x) => HIREL_TOOLS.has(x));
+    if (this.activeScenario.device) {
+      // a board with firmware: nothing to repair, so the measuring tools and the adapter, not the soldering kit
+      const hack = new Set<string>(['inspect', 'dmm', 'scope', 'uart', ...extra]);
+      const course = courseOf(id)?.ids ?? [];
+      const taught = (sid: string) => (BOARD_INFO[sid]?.teaches ?? []).filter((k) => k.startsWith('tool:')).map((k) => k.slice(5));
+      const before = new Set(course.slice(0, Math.max(0, course.indexOf(id))).flatMap(taught));
+      return { tools: hack, fresh: new Set(course.includes(id) ? taught(id).filter((x) => !before.has(x)) : []), keep: hack, beginner: false };
+    }
+    const hirel = (sid: string) => (BOARD_INFO[sid]?.teaches ?? []).filter((k) => k.startsWith('tool:')).map((k) => k.slice(5) as ToolId).filter((x) => COURSE_TOOLS.has(x));
     const lesson = hirel(id);
-    const course = SOLDERING_TRACK_IDS as readonly string[];
+    const course = courseOf(id)?.ids ?? [];
     const at = course.indexOf(id);
     const before = new Set(at > 0 ? course.slice(0, at).flatMap(hirel) : []);
     const rank = lessonMeta(id)?.dock?.filter((x) => TOOLS.some((tl) => tl.id === x));
@@ -4822,7 +4968,7 @@ export class PcbApp {
     }
     const dock = this.mount.querySelector<HTMLElement>('#tooldock');
     const sep = this.mount.querySelector<HTMLElement>('#dock-group-sep');
-    const hirelShown = () => btns.some((b) => !b.hidden && HIREL_TOOLS.has(b.dataset.tool as ToolId));
+    const hirelShown = () => btns.some((b) => !b.hidden && COURSE_TOOLS.has(b.dataset.tool as ToolId));
     if (sep) sep.hidden = !hirelShown();
     if (dock && !this.mobile && dock.clientHeight > 0) {
       // the space the tools may take: the dock minus its padding and everything that is not a tool
@@ -4879,14 +5025,15 @@ export class PcbApp {
     const plan = this.dockPlan();
     const lesson = (BOARD_INFO[this.activeScenario.id]?.teaches ?? []).filter((k) => k.startsWith('tool:')).map((k) => k.slice(5));
     const inCourse = (SOLDERING_TRACK_IDS as readonly string[]).includes(this.activeScenario.id);
+    const inHack = courseOf(this.activeScenario.id)?.id === 'hacking';
     pal.innerHTML = `
       <div class="tp-head"><b>${t('All tools')}</b><span>${this.mobile ? '' : t('Press a tool\'s key to pick it anytime')}</span></div>
       ${TOOL_GROUPS.map((g) => `
         <div class="tp-group">
-          <div class="tp-gt">${t(g.label)}${g.ids.some((x) => HIREL_TOOLS.has(x)) && !inCourse ? `<span>${t('Soldering course')}</span>` : ''}</div>
+          <div class="tp-gt">${t(g.label)}${g.ids.some((x) => HIREL_TOOLS.has(x)) && !inCourse ? `<span>${t('Soldering course')}</span>` : g.ids.some((x) => HACK_TOOLS.has(x)) && !inHack ? `<span>${t('Hardware hacking course')}</span>` : ''}</div>
           <div class="tp-grid">${g.ids.map((id) => {
             const tl = TOOLS.find((x) => x.id === id)!;
-            const tags = lesson.includes(id) && inCourse ? `<i class="tp-tag">${plan.fresh.has(id) ? t('New') : t('Lesson')}</i>` : '';
+ const tags = lesson.includes(id) && (inCourse || inHack) ? `<i class="tp-tag">${plan.fresh.has(id) ? t('New') : t('Lesson')}</i>` : '';
             return `<button class="tp-tool ${id === this.activeTool ? 'active' : ''}" data-pal-tool="${id}" title="${this.esc(t(tl.tip))}" aria-pressed="${id === this.activeTool}">
               ${icon(tl.ico, 16)}<span class="tp-l">${this.esc(t(this.mobile ? (TOOL_SHORT[id] ?? tl.lbl) : tl.lbl))}</span>${tags}${this.mobile ? '' : `<kbd>${tl.key.toUpperCase()}</kbd>`}
             </button>`;
@@ -5058,7 +5205,9 @@ export class PcbApp {
         sub = t('Supply off — enable power to measure DC voltage');
       } else if (this.probeRed && this.probeRed.net >= 0 && this.sim?.source) {
         const niA = this.sim.nodeOfNet.get(this.probeRed.net);
-        const va = niA !== undefined ? this.sim.V[niA] : null;
+        // a line the chip drives (its TX): the meter averages the data over its update time
+        const driven = this.serial?.drives(this.conn.netNames[this.probeRed.net]) ? this.serial.meterVolts(performance.now() / 1000) : null;
+        const va = driven ?? (niA !== undefined ? this.sim.V[niA] : null);
         let vb: number | null = 0;
         if (this.probeBlack) {
           if (this.probeBlack.net < 0) vb = null;
@@ -5539,6 +5688,7 @@ export class PcbApp {
     const v = this.lastVerify;
     const inTutTrack = isTutorialScenario(s.id);
     const lesson = lessonMeta(s.id);
+    const hack = hackMeta(s.id);
     // after the tutorials (all solved, or on the last one), and on the challenge boards themselves
     const showChallenges = (CHALLENGE_TRACK_IDS as readonly string[]).includes(s.id)
       || (inTutTrack && (TUTORIAL_SCENARIO_IDS.every((id) => this.solvedIds.has(id)) || s.id === TUTORIAL_SCENARIO_IDS[TUTORIAL_SCENARIO_IDS.length - 1]));
@@ -5582,6 +5732,7 @@ export class PcbApp {
       </div>
 
       ${lesson ? this.lessonCardHtml(lesson.title) : ''}
+      ${hack ? this.hackCardHtml(hack.title) : ''}
       ${inTutTrack ? `
         <div class="card">
           <div class="card-title">
@@ -5634,6 +5785,7 @@ export class PcbApp {
         </div>
       ` : ''}
 
+${s.answer ? '' : `
       <div class="card">
         <div class="card-title">
           <span>${t('Objectives')}</span>
@@ -5665,6 +5817,7 @@ export class PcbApp {
           </div>
         ` : ''}
       </div>
+      `}
 
       ${hints.length > 0 ? `
         <div class="card">
@@ -5684,6 +5837,9 @@ export class PcbApp {
     this.sideBodyEl.querySelectorAll<HTMLButtonElement>('[data-kn-ref]').forEach((b) => b.addEventListener('click', () => this.gotoRef(b.dataset.knRef!)));
     this.sideBodyEl.querySelector('#btn-look-here')?.addEventListener('click', () => void this.suggestWhereToLook());
     this.sideBodyEl.querySelector('#btn-panel-verify')?.addEventListener('click', () => void this.runVerify());
+    this.sideBodyEl.querySelector('#hack-answer')?.addEventListener('submit', (e) => { e.preventDefault(); void this.checkAnswer(); });
+    this.sideBodyEl.querySelectorAll<HTMLSelectElement>('[data-pin]').forEach((sel) => sel.addEventListener('change', () => { this.pinPick[Number(sel.dataset.pin)] = sel.value; }));
+    this.sideBodyEl.querySelector('#hack-flag')?.addEventListener('keydown', (e) => e.stopPropagation());
     this.sideBodyEl.querySelector('#btn-gen')?.addEventListener('click', () => void this.generateNext());
     this.sideBodyEl.querySelector('#btn-make')?.addEventListener('click', () => void this.makeProblem());
     this.sideBodyEl.querySelectorAll<HTMLButtonElement>('[data-make-n]').forEach((b) => {
@@ -6380,6 +6536,7 @@ export class PcbApp {
     if (root && root !== s) return this.boardKind(root);
     if (isTutorialScenario(s.id)) return 'tutorial';
     if ((SOLDERING_TRACK_IDS as readonly string[]).includes(s.id)) return 'track';
+    if (courseOf(s.id)?.id === 'hacking') return 'hack';
     if (this.demoUrls.has(s) || (s.id.startsWith('demo-') && BOARD_INFO[s.id])) return 'open';
     if (this.bundledIds.has(s.id)) return 'handmade';
     return 'custom';
@@ -6456,7 +6613,7 @@ export class PcbApp {
             <div class="row wrap"><button class="btn primary" data-bp-tab="library">${icon('grid', 13)}<span>${t('Open the Library')}</span></button><button class="btn" data-bp-act="mods">${icon('box', 13)}<span>${t('Mods')}</span></button></div>
           </div>
           ${this.dailyStrip()}
-          ${this.trackStrip()}
+          ${this.courseStrips()}
           ${this.pickerPath(null)}
         </div>`;
     }
@@ -6489,7 +6646,7 @@ export class PcbApp {
           </div>
         </div>
         ${this.dailyStrip()}
-        ${this.trackStrip()}
+        ${this.courseStrips()}
         <div class="bp-row">
           ${alts.length ? (this.mobile ? `<div class="bp-or"><div class="bp-h">${t('Or try')}</div><div class="bp-swipe">${altCards}</div></div>` : altCards) : ''}
           ${this.pickerPath(main.id)}
@@ -6525,37 +6682,46 @@ export class PcbApp {
       </div>`;
   }
 
+  /** Lessons passed in a course (by the course's own rule). */
+  private passedOf(c: Course): ReadonlySet<string> {
+    return c.id === 'soldering' ? this.trackAccepted : this.hackPassed;
+  }
+
+  private courseStrips(): string {
+    return COURSES.map((c) => this.courseStrip(c)).join('');
+  }
+
   /**
-   * The high-reliability soldering course: its own card beside the main path, so it reads as a
-   * course (19 lessons in order, each a lesson, a repair and an inspection) and not as one more
-   * challenge. Progress per lesson, the next lesson, and the way to the whole list.
+   * A course (high-reliability soldering, hardware hacking): its own card beside the main path, so
+   * it reads as a course (lessons in order) and not as one more challenge. Progress per lesson,
+   * the next lesson, and the way to the whole list.
    */
-  private trackStrip(): string {
-    const ids = SOLDERING_TRACK_IDS as readonly string[];
-    const nextId = ids.find((id) => !this.trackAccepted.has(id)) ?? ids[0];
+  private courseStrip(c: Course): string {
+    const ids = c.ids, done = this.passedOf(c);
+    const nextId = ids.find((id) => !done.has(id)) ?? ids[0];
     const idx = this.scenarios.findIndex((x) => x.id === nextId);
     if (idx < 0) return '';
     const sc = this.scenarios[idx];
-    const n = ids.filter((id) => this.trackAccepted.has(id)).length;
+    const n = ids.filter((id) => done.has(id)).length;
     const lessonN = ids.indexOf(nextId) + 1;
     const open = sc === this.activeScenario;
     const label = open ? t('Back to the bench') : n === 0 && !ids.includes(this.activeScenario.id) ? t('Start the course') : t('Continue');
-    const sub = this.mobile ? t('After the US Navy\'s public-domain 2M training') : t('Soldering, rework and inspection, after the US Navy\'s public-domain 2M training (NEETS Module 14)');
-    const segs = ids.map((id) => `<i class="${this.trackAccepted.has(id) ? 'done' : id === nextId ? 'next' : ''}"></i>`).join('');
+    const sub = this.mobile ? t(c.subPhone) : t(c.sub);
+    const segs = ids.map((id) => `<i class="${done.has(id) ? 'done' : id === nextId ? 'next' : ''}"></i>`).join('');
     return `
       <section class="bp-course" aria-label="${t('Course')}">
-        <div class="bp-course-ico">${icon('book', 20)}</div>
+        <div class="bp-course-ico">${icon(c.id === 'hacking' ? 'serial' : 'book', 20)}</div>
         <div class="bp-course-main">
           <div class="bp-course-eyebrow">${t('Course')} · ${t('{n} lesson|{n} lessons', { n: ids.length })}</div>
-          <div class="bp-course-t">${t('High-reliability soldering')}</div>
+          <div class="bp-course-t">${t(c.title)}</div>
           <div class="bp-s">${this.esc(sub)}</div>
           <div class="bp-course-prog" role="img" aria-label="${t('{n} of {total} lessons passed', { n, total: ids.length })}"><span class="bp-course-segs">${segs}</span><span class="bp-muted">${t('{n} of {total} passed', { n, total: ids.length })}</span></div>
           <div class="bp-course-next">${n === ids.length ? t('Every lesson passed. Play any of them again from the list.') : `<b>${t('Lesson {n}', { n: lessonN })}</b> · ${this.esc(t(sc.meta.title))}`}</div>
         </div>
         <div class="bp-course-act">
           <button class="btn primary" data-bp-start="${open ? 'close' : idx}">${open ? '' : icon('play', 13)}<span>${label}</span></button>
-          <button class="btn ghost" data-bp-act="course">${t('All lessons')}</button>
-          <button class="btn ghost" data-bp-act="guide">${icon('book', 13)}<span>${t('Course guide')}</span></button>
+          <button class="btn ghost" data-bp-act="course" data-bp-course="${c.id}">${t('All lessons')}</button>
+          ${c.id === 'soldering' ? `<button class="btn ghost" data-bp-act="guide">${icon('book', 13)}<span>${t('Course guide')}</span></button>` : ''}
         </div>
       </section>`;
   }
@@ -6648,19 +6814,19 @@ export class PcbApp {
         if (this.bpHideSolved && this.solvedIds.has(s.id)) return false;
         return !q || this.pickerSearchText(s).includes(q);
       })
-      .sort((a, b) => (this.bpKind === 'track' ? this.courseLesson(a.s.id) - this.courseLesson(b.s.id) : 0)
+      .sort((a, b) => (this.bpKind === 'track' || this.bpKind === 'hack' ? this.courseLesson(a.s.id) - this.courseLesson(b.s.id) : 0)
         || shownLevel(a.s) - shownLevel(b.s) || order(a.s.id) - order(b.s.id) || a.s.meta.title.localeCompare(b.s.meta.title));
   }
 
-  /** The lesson number (1-based) of a soldering-course board, 0 off the course. */
+  /** The lesson number (1-based) of a course board, 0 off every course. */
   private courseLesson(id: string): number {
-    return (SOLDERING_TRACK_IDS as readonly string[]).indexOf(id) + 1;
+    return lessonNumber(id);
   }
 
   private pickerLibrary(): string {
     const list = this.pickerFiltered();
     const learned = this.learnedSet();
-    const kinds = (['tutorial', 'track', 'handmade', 'open', 'mod', 'custom'] as const).filter((k) => this.scenarios.some((s) => this.boardKind(s) === k));
+    const kinds = (['tutorial', 'track', 'hack', 'handmade', 'open', 'mod', 'custom'] as const).filter((k) => this.scenarios.some((s) => this.boardKind(s) === k));
     const skillKeys = [...new Set(this.scenarios.flatMap((s) => BOARD_INFO[s.id]?.teaches ?? []))].filter((k) => !k.startsWith('fault:'));
     const extra = (this.bpKind !== 'all' ? 1 : 0) + (this.bpSkill !== 'all' ? 1 : 0) + (this.mobile && this.bpHideSolved ? 1 : 0);
     const bandBtn = (id: 'all' | BandId, label: string) => {
@@ -6675,14 +6841,15 @@ export class PcbApp {
         <label>${t('Uses a tool or part')}<select id="bp-skill"><option value="all">${t('Any')}</option>${SKILL_GROUPS.filter((g) => g.kind !== 'fault').map((g) => `<optgroup label="${this.esc(t(g.label))}">${skillKeys.filter((k) => k.startsWith(`${g.kind}:`)).map((k) => `<option value="${k}" ${this.bpSkill === k ? 'selected' : ''}>${this.esc(t(skillLabel(k)))}</option>`).join('')}</optgroup>`).join('')}</select></label>
       </div>` : '';
     // the course filter lists the lessons in their order, under one heading; otherwise by level band
-    const course = this.bpKind === 'track';
+    const courseNow = this.bpKind === 'track' ? COURSES[0] : this.bpKind === 'hack' ? COURSES[1] : null;
+    const course = !!courseNow;
     const groups = course ? (list.length ? [{ b: null, items: list }] as const : [])
       : LEVEL_BANDS.map((b) => ({ b, items: list.filter(({ s }) => levelBand(shownLevel(s)).id === b.id) })).filter((g) => g.items.length);
     const body = groups.map(({ b, items }) => {
       const solved = items.filter(({ s }) => this.solvedIds.has(s.id)).length;
-      const passed = items.filter(({ s }) => this.trackAccepted.has(s.id)).length;
+      const passed = courseNow ? items.filter(({ s }) => this.passedOf(courseNow).has(s.id)).length : 0;
       const head = b ? `<div class="bp-band ${b.id}"><b>${t(b.name)}</b><span>${this.fmtLevel(b.from)}–${this.fmtLevel(b.to)} · ${t('{n} board|{n} boards', { n: items.length })}${solved ? ` · ${t('{n} solved', { n: solved })}` : ''}</span></div>`
-        : `<div class="bp-band course"><b>${t('High-reliability soldering')}</b><span>${t('Course')} · ${t('{n} lesson|{n} lessons', { n: items.length })}${passed ? ` · ${t('{n} of {total} passed', { n: passed, total: items.length })}` : ''}</span></div>`;
+        : `<div class="bp-band course"><b>${t(courseNow!.title)}</b><span>${t('Course')} · ${t('{n} lesson|{n} lessons', { n: items.length })}${passed ? ` · ${t('{n} of {total} passed', { n: passed, total: items.length })}` : ''}</span></div>`;
       if (this.mobile) {
         return head + items.map(({ s, idx }) => {
           const n = this.boardNames(s);
@@ -6861,7 +7028,7 @@ export class PcbApp {
         case 'close-details': if (target !== el && el.classList.contains('bp-sheet-bg')) return; this.bpSel = null; break;
         case 'daily': closeModal(); void this.playDaily(); return;
         case 'guide': this.openGuide('about', 'boards'); return;
-        case 'course': this.bpTab = 'library'; this.bpKind = 'track'; this.bpBand = 'all'; this.bpSkill = 'all'; this.boardSearch = ''; this.bpSel = null; break;
+        case 'course': this.bpTab = 'library'; this.bpKind = d.bpCourse === 'hacking' ? 'hack' : 'track'; this.bpBand = 'all'; this.bpSkill = 'all'; this.boardSearch = ''; this.bpSel = null; break;
         case 'new': closeModal(); this.createBlankBoard(); return;
         case 'import': closeModal(); this.fileInputEl.click(); return;
         case 'mods': this.showBoards = false; this.bpMenu = false; this.showMods = true; this.renderModal(); return;
@@ -7766,8 +7933,105 @@ export class PcbApp {
       </div>`;
   }
 
+  /** Overview card of a hardware hacking board: the lesson, the answer form, the course's lessons. */
+  private hackCardHtml(title: string): string {
+    const s = this.activeScenario, ids = courseOf(s.id)?.ids ?? [];
+    const ans = s.answer;
+    if (!ans) return '';
+    const r = this.hackResult;
+    const form = ans.kind === 'pinout'
+      ? `<div class="pin-picks">${[0, 1, 2, 3].map((i) => `<label><span>${t('Pin {n}', { n: i + 1 })}</span><select data-pin="${i}" aria-label="${t('Pin {n}', { n: i + 1 })}"><option value="">—</option>${['GND', 'TX', 'RX', 'VCC'].map((v) => `<option value="${v}" ${this.pinPick[i] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}</div>`
+      : `<input id="hack-flag" class="hack-flag" type="text" placeholder="PCB{…}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${t('The flag you found')}" />`;
+    return `
+      <div class="card">
+        <div class="card-title">
+          <span>${t('Course')} · ${t('Hardware hacking')}</span>
+          <span class="badge info" title="${t('{n} of {total} passed', { n: ids.filter((id) => this.hackPassed.has(id)).length, total: ids.length })}">${t('Lesson {n} of {total}', { n: ids.indexOf(s.id) + 1, total: ids.length })}</span>
+        </div>
+        <div class="row wrap">
+          <button class="btn sm" data-lesson="brief">${icon('book', 12)}<span>${t('Lesson: {title}', { title: this.esc(t(title)) })}</span></button>
+          ${r ? `<button class="btn sm" data-lesson="debrief"><span class="badge ${r.problem ? 'fail' : 'pass'}">${r.problem ? t('Not passed') : t('Passed')}</span><span>${t('Debrief')}</span></button>` : ''}
+        </div>
+        <form class="hack-answer" id="hack-answer">
+          <div class="sub">${ans.kind === 'pinout' ? t('Which signal is on each pin of J2?') : t('The flag you found')}</div>
+          ${form}
+          <button class="btn sm primary" type="submit">${icon('flag', 12)}<span>${t('Check')}</span></button>
+        </form>
+        <div class="muted">${t('After the OWASP IoT Security Testing Guide (CC BY-SA 4.0). Nothing on these boards is broken: a lesson is passed when you find its answer.')}</div>
+        <div class="stack">${this.trackRowsHtml(ids, s.id, this.hackPassed)}</div>
+      </div>`;
+  }
+
+  /** Checks the lesson card's answer against the board's lock; a match opens the debrief. */
+  private async checkAnswer() {
+    const s = this.activeScenario, a = s.answer;
+    if (!a) return;
+    let key: string;
+    if (a.kind === 'pinout') {
+      if (this.pinPick.some((p) => !p)) { this.toast(t('Pick a signal for every pin.'), 'warn'); return; }
+      key = pinoutKey(this.pinPick);
+    } else {
+      key = (this.sideBodyEl.querySelector<HTMLInputElement>('#hack-flag')?.value ?? '').trim();
+      if (!key) return;
+    }
+    const flag = await unlockFlag(a.lock, key);
+    if (!flag) { sfxClick(); this.toast(a.kind === 'pinout' ? t('Not this order. Measure again.') : t('That is not the flag.'), 'warn'); return; }
+    const ov = hackMeta(s.id)?.noOvervolt ? this.serial?.overvolt : null;
+    const problem = ov ? t('The adapter drove the chip\'s RX at 5 V for {s} s, about {ma} mA through its clamp diode (estimate). Reset the board and do it again, with the adapter at 3.3 V before TXD touches the board.', { s: ov.seconds.toFixed(1), ma: Math.round(ov.amps * 1000) }) : undefined;
+    this.hackResult = { flag, problem };
+    if (!problem) {
+      this.hackPassed.add(s.id);
+      this.solvedIds.add(s.id);
+      try {
+        localStorage.setItem('pcbfix_hack_passed', JSON.stringify([...this.hackPassed]));
+        localStorage.setItem('pcbfix_solved', JSON.stringify([...this.solvedIds]));
+      } catch { /* private mode: not kept */ }
+      this.refreshScenarioSelect();
+      sfxWin();
+    }
+    this.showLesson = 'debrief';
+    this.renderModal();
+    this.renderMissionTab();
+  }
+
+  /** The lesson before a hardware hacking board, or the debrief after its answer. */
+  private renderHackLessonModal() {
+    const id = this.activeScenario.id;
+    if (!this.istg) {
+      void import('../lessons/istg').then((m) => { this.istg = m; if (this.showLesson) this.renderModal(); });
+      return;
+    }
+    const lesson = this.istg.hackLessonFor(id);
+    if (!lesson || (this.showLesson === 'debrief' && !this.hackResult)) { this.showLesson = null; this.renderModal(); return; }
+    const brief = this.showLesson === 'brief';
+    const ids = courseOf(id)?.ids ?? [];
+    const nextId = ids[ids.indexOf(id) + 1];
+    const nextIdx = nextId ? this.scenarios.findIndex((x) => x.id === nextId) : -1;
+    const passed = !brief && !this.hackResult!.problem;
+    const esc = (x: string) => this.esc(x);
+    this.modalRootEl.innerHTML = `
+      <div class="modal-backdrop" id="lesson-close-bg">
+        <div class="modal lesson-modal" role="dialog" aria-modal="true" aria-labelledby="lesson-h" style="transform: translate3d(${this.modalPos[0]}px, ${this.modalPos[1]}px, 0)">
+          <div class="modal-head" title="${t('Drag to move window')}">
+            <h2 id="lesson-h">${brief ? this.esc(t(lesson.title)) : t('Debrief')}</h2>
+            <button class="btn ghost icon sm" id="lesson-close" title="${t('Close')}" aria-label="${t('Close')}">${icon('x', 14)}</button>
+          </div>
+          ${brief ? hackBriefHtml(lesson, esc, this.mobile) : hackDebriefHtml(lesson, this.hackResult!, esc, this.quizState())}
+          <div class="row lesson-actions">
+            ${brief
+              ? `<button class="btn primary" id="lesson-go">${icon('play', 13)}<span>${t('Start')}</span></button>`
+              : `${passed && nextIdx >= 0 ? `<button class="btn primary" data-open-sc="${nextIdx}">${icon('play', 13)}<span>${t('Next lesson')}</span></button>` : ''}
+                 <button class="btn${passed && nextIdx >= 0 ? '' : ' primary'}" id="lesson-go">${passed ? t('Close') : t('Back to the board')}</button>
+                 <button class="btn ghost" id="lesson-brief">${icon('book', 13)}<span>${t('Lesson')}</span></button>`}
+          </div>
+        </div>
+      </div>`;
+    this.bindLessonModal();
+  }
+
   /** The lesson before a soldering-track repair, or the inspection after it. */
   private renderLessonModal() {
+    if (hackMeta(this.activeScenario.id)) { this.renderHackLessonModal(); return; }
     const meta = lessonMeta(this.activeScenario.id);
     if (!meta || (this.showLesson === 'debrief' && !this.lastInspection)) { this.showLesson = null; this.renderModal(); return; }
     // the lesson text (rules, NEETS quotes, tables, questions) is its own chunk, fetched with the first dialog
@@ -7801,6 +8065,11 @@ export class PcbApp {
           </div>
         </div>
       </div>`;
+    this.bindLessonModal();
+  }
+
+  /** Close, next lesson, back to the brief, and the self-check buttons of a lesson dialog. */
+  private bindLessonModal() {
     const close = () => { this.showLesson = null; this.renderModal(); this.canvas.focus({ preventScroll: true }); };
     this.modalRootEl.querySelector('#lesson-close')?.addEventListener('click', close);
     this.modalRootEl.querySelector('#lesson-go')?.addEventListener('click', close);
@@ -7990,6 +8259,7 @@ export class PcbApp {
       this.psuClock += dt;
       if (this.psuClock >= 0.1) { this.psuClock = 0; this.renderPsu(); if (this.scopeProbe) this.renderScope(); }
     }
+    if (this.serial) this.tickSerial(dt);
     if (this.scopeProbe) {
       this.scopeSample += dt;
       if (this.scopeSample >= 0.03) {
@@ -8018,6 +8288,7 @@ export class PcbApp {
       hovered: this.hovered,
       probeRed: this.probeRed,
       probeBlack: this.probeBlack,
+      clips: this.serial ? LEADS.flatMap((l) => { const c = this.serial!.leads[l]; return c ? [{ pos: c.pos, side: c.side, rgb: LEAD_RGB[l] }] : []; }) : undefined,
       diodeLitIds: this.diodeLitIds,
       jumperDraft: this.jumperStart && this.cursorWorld
         ? { a: this.jumperStart.a, la: this.jumperStart.la, b: this.cursorWorld, lb: this.cursorSide }

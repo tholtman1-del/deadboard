@@ -40,6 +40,7 @@ export const SKILLS: Record<SkillKind, Record<string, string>> = {
     supply: tk('Bench supply'), wick: tk('Desolder wick'), diode: tk('Diode test'), rotate: tk('Rotate 180°'),
     replace: tk('Parts bin'), thermal: tk('Thermal'), ocp: tk('Current limit'), ipa: tk('Isopropyl'),
     press: tk('Press / flex'), freeze: tk('Freeze spray'), heatmap: tk('Voltage map'), rosin: tk('Rosin'), extract: tk('Solder extractor'), shunt: tk('Thermal shunt'), staple: tk('Clinched staple'), decoat: tk('Coating removal'), coat: tk('Conformal coating'), padfix: tk('Pad repair'), coatest: tk('Coating test'), hookup: tk('Hook-up wire'), pliers: tk('Lead pliers'), laminate: tk('Laminate repair'),
+    scope: tk('Oscilloscope'), uart: tk('USB-UART adapter'),
   },
   part: {
     cell: tk('Coin cell'), button: tk('Push button'), bjt: tk('Transistor (NPN)'), resistor: tk('Resistor'), led: tk('LED'),
@@ -104,6 +105,14 @@ export const BOARD_INFO: Record<string, BoardInfo> = {
   'hr-flat-pack': { level: 5.1, symptom: tk('Four LEDs, all dark'), teaches: ['tool:iron', 'tool:pliers', 'tool:replace'] },
   'hr-final-practical': { level: 5.2, symptom: tk('Five LEDs dark on a coated card'), teaches: ['tool:extract', 'tool:decoat', 'tool:staple', 'tool:hookup'] },
   'hr-thermal-shunt': { level: 2.9, symptom: tk('Pressed, the LEDs stay dark'), teaches: ['tool:shunt', 'part:bjt', 'fault:cold'] },
+  // hardware hacking course, module A (levels: estimates, 2026-12-07)
+  'hh-uart-pins': { level: 2.0, teaches: ['tool:dmm', 'tool:scope', 'part:mcu'] },
+  'hh-baud': { level: 2.4, teaches: ['tool:scope', 'tool:uart'] },
+  'hh-adapter': { level: 2.6, teaches: ['tool:uart'] },
+  'hh-boot-log': { level: 2.8, teaches: ['tool:uart'] },
+  'hh-root-shell': { level: 3.0, teaches: ['tool:uart'] },
+  'hh-autoboot': { level: 3.4, teaches: ['tool:uart', 'part:button'] },
+  'hh-injection': { level: 3.8, teaches: ['tool:uart'] },
   'hr-clean-inspect': { level: 2.2, symptom: tk('Reworked, both LEDs dark, left a mess'), teaches: ['tool:wick', 'tool:ipa', 'fault:bridge'] },
   'demo-olimex-esp32-devkit-lipo': { level: 4.4, teaches: ['part:schottky', 'part:charger', 'part:mcu'] },
   'demo-rana-tadpole-v1': { level: 4.7, teaches: ['part:ldo'] },

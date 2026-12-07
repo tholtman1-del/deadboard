@@ -30,6 +30,8 @@ export interface RenderSceneState {
   hovered: PickHit | null;
   probeRed: { pos: V2; side: Side } | null;
   probeBlack: { pos: V2; side: Side } | null;
+  /** More clips on the board (a serial adapter's leads), each with its colour. */
+  clips?: { pos: V2; side: Side; rgb: [number, number, number] }[];
   diodeLitIds?: string[];
   jumperDraft: { a: V2; la: Side; b: V2; lb: Side } | null;
   cursorWorld: V2 | null;
@@ -1278,6 +1280,7 @@ export class Renderer {
     };
     pushProbe(probeRed, 0.96, 0.22, 0.22);
     pushProbe(probeBlack, 0.20, 0.24, 0.30);
+    for (const c of scene.clips ?? []) pushProbe(c, c.rgb[0], c.rgb[1], c.rgb[2]);
 
     // 10. Jumper Wire Draft Preview
     if (jumperDraft) {

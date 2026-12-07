@@ -65,6 +65,7 @@ async function run() {
   // ---- known-good references: every shipped challenge's pre-sabotage board passes and unlocks ----
   {
     for (const sc of scenarios) {
+      if (sc.answer) continue; // a hardware hacking board: nothing is broken, the answer is the lesson
       const ref = referenceBoard(sc);
       assert(ref && ref !== sc.board, `${sc.id}: has a reference board`);
       const v = await verifyScenario(sc, structuredClone(ref), sc.solver ?? 'fast');
@@ -196,7 +197,8 @@ async function run() {
     assert(notes.warnings.length === 0, `board-notes loads cleanly (${notes.warnings.join('; ')})`);
     const demos = (JSON.parse(new TextDecoder().decode(fs.readFileSync('public/demos/index.json'))) as { id: string; file: string }[])
       .map((d) => parseScenario(new TextDecoder().decode(fs.readFileSync(`public/demos/${d.file}`))));
-    const shipped = [...scenarios, ...demos];
+    // hardware hacking boards have nothing to repair (no reference board): the repair coach's notes skip them
+    const shipped = [...scenarios.filter((s) => !s.answer), ...demos];
     const packs = notes.manifest.knowledge;
     assert(packs.length === shipped.length && shipped.every((s) => packs.some((k) => k.board === officialBoardAddress(s.id))), `one pack per shipped board (${packs.length} packs, ${shipped.length} boards)`);
     // the first voltage an expectation names: "≈2.0 V …" (±3 %, at least 30 mV) or "4.85–5.15 V …"

@@ -446,6 +446,20 @@ loadout. The full test suite passes after each.
 Phases 1–3 are the core of the work and need no sandbox. Phase 4 is the riskiest and gets its own
 review.
 
+## Answer locks (hardware hacking course)
+
+The hardware hacking course's boards have nothing to repair: a lesson is passed by finding an answer
+(a pinout, or a flag the device gives away). Their flag is locked with the answer as the key
+(`Scenario.answer`, AES-GCM as in `src/crypto.ts`), not with the repaired board's topology. Like any
+browser CTF, the answer can be found by reading the built-in board's data; that is accepted for a
+course. Limits that keep the topology rule intact everywhere else:
+
+- Only built-in boards carry `answer` and `device` (the firmware a board runs). The `.pcbfix.json`
+  parser keeps neither, so boards from files and mods can't use them; a mod item type for them would
+  need its own validating parser first (data only, every string escaped).
+- Answer boards have no reference board: the generator, the daily repair, Run tests and the repair
+  coach's notes skip them.
+
 ## Open questions
 
 - **Pinned versions:** how many old versions of a community mod the app keeps so pinned challenges
