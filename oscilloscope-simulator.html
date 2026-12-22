@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Oscilloscope simulator — DEADBOARD</title>
+  <meta name="description" content="Explore startup and switching signals on an Antmicro carrier board. Use the simulated scope to separate slow rail changes from fast pulses." />
+  <link rel="canonical" href="https://deadboard.org/oscilloscope-simulator.html" />
+  <meta property="og:title" content="Free Oscilloscope simulator — DEADBOARD" />
+  <meta property="og:description" content="Explore startup and switching signals on an Antmicro carrier board. Use the simulated scope to separate slow rail changes from fast pulses." />
+  <meta property="og:url" content="https://deadboard.org/oscilloscope-simulator.html" />
+  <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <main class="practice">
+    <a class="wordmark" href="./">DEADBOARD</a>
+    <h1 data-t>Oscilloscope simulator</h1>
+    <p data-t>Explore startup and switching signals on an Antmicro carrier board. Use the simulated scope to separate slow rail changes from fast pulses.</p>
+    <div class="practice-grid">
+      <div>
+        <img src="./thumbs/demo-antmicro-jetson-nano-bb.webp" alt="Board for this exercise" data-t-attr="alt">
+        <p data-t>Select the scope, probe a power net and use Roll for slow changes. Try Auto on a switching node and adjust the time scale.</p>
+        <a class="btn primary" href="./app.html?board=demo-antmicro-jetson-nano-bb" data-t>Start the simulation →</a>
+      </div>
+      <section>
+        <h2 data-t>Quick check</h2>
+        <p data-t>A repeating waveform fills the screen with hundreds of cycles. How can you see one pulse more clearly?</p>
+        <button class="btn" data-answer="1" data-t>Reduce time per division</button>
+        <button class="btn" data-answer="0" data-t>Increase time per division</button>
+        <p role="status"></p>
+        <p hidden data-t>A shorter time window spreads each cycle across more of the screen. The vertical scale changes amplitude on screen.</p>
+      </section>
+    </div>
+    <nav class="home-play"><a href="./learn-rails.html" data-t>Read the guide</a><a href="./#practice" data-t>More practice</a></nav>
+  </main>
+  <script type="module" src="./src/home/practice.ts"></script>
+</body>
+</html>

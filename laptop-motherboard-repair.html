@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Laptop motherboard repair — DEADBOARD</title>
+  <meta name="description" content="Diagnose a missing 3.3 V rail on the MNT Reform 2 laptop motherboard. This simulation uses open hardware with a planted fault." />
+  <link rel="canonical" href="https://deadboard.org/laptop-motherboard-repair.html" />
+  <meta property="og:title" content="Free Laptop motherboard repair — DEADBOARD" />
+  <meta property="og:description" content="Diagnose a missing 3.3 V rail on the MNT Reform 2 laptop motherboard. This simulation uses open hardware with a planted fault." />
+  <meta property="og:url" content="https://deadboard.org/laptop-motherboard-repair.html" />
+  <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <main class="practice">
+    <a class="wordmark" href="./">DEADBOARD</a>
+    <h1 data-t>Laptop motherboard repair</h1>
+    <p data-t>Diagnose a missing 3.3 V rail on the MNT Reform 2 laptop motherboard. This simulation uses open hardware with a planted fault.</p>
+    <div class="practice-grid">
+      <div>
+        <img src="./thumbs/demo-mnt-reform2-mb30.webp" alt="Board for this exercise" data-t-attr="alt">
+        <p data-t>Use boardview to trace the 3.3 V rail. Check input, enable and output against ground, then follow the power tree upstream.</p>
+        <a class="btn primary" href="./app.html?board=demo-mnt-reform2-mb30" data-t>Start the simulation →</a>
+      </div>
+      <section>
+        <h2 data-t>Quick check</h2>
+        <p data-t>A regulator has no output. Which readings help distinguish missing power from a disabled regulator?</p>
+        <button class="btn" data-answer="1" data-t>Input and enable voltages</button>
+        <button class="btn" data-answer="0" data-t>Two readings on the same output pad</button>
+        <p role="status"></p>
+        <p hidden data-t>The regulator needs both a supply and the correct enable state. The output alone cannot distinguish these causes.</p>
+      </section>
+    </div>
+    <nav class="home-play"><a href="./learn-case-studies.html" data-t>Read the guide</a><a href="./#practice" data-t>More practice</a></nav>
+  </main>
+  <script type="module" src="./src/home/practice.ts"></script>
+</body>
+</html>

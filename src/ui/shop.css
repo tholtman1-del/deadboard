@@ -1,0 +1,12 @@
+.shop { flex: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.shop summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.shop summary span { color: var(--muted); font-weight: 400; }
+.shop .job { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.shop .job small { display: block; color: var(--muted); margin-top: 4px; font-size: inherit; }
+.shop .btn { flex: none; min-height: 42px; }
+.shop .dates { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0; }
+.shop time { text-align: center; padding: 7px 0; border: 1px solid var(--border); border-radius: 6px; }
+.shop time.done { color: var(--accent); background: var(--accent-weak); }
+.shop time:last-child { border-color: var(--accent); }
+.shop progress { width: 100%; accent-color: var(--accent); margin: 10px 0; }
+.shop h4 { margin: 14px 0 8px; }

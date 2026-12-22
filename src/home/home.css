@@ -308,27 +308,9 @@ figcaption { margin-top: 12px; font: 13px/1.5 var(--mono); color: var(--muted); 
   .doc { grid-column: 1; grid-row: 1; }
 }
 
-/* ---------- language switch ---------- */
-.lang-toggle { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
-.lang-toggle button {
-  height: 34px; padding: 0 10px; border: 0; background: transparent; cursor: pointer;
-  color: var(--muted); font: 600 12px/1 var(--mono); letter-spacing: 0.04em;
-}
-.lang-toggle button + button { border-left: 1px solid var(--border-strong); }
-.lang-toggle button:hover { color: var(--text); }
-.lang-toggle button[aria-pressed='true'] { background: var(--accent-weak); color: var(--accent); }
-@media (max-width: 640px) {
-  .nav .lang-toggle { margin-left: auto; }
-  .nav .lang-toggle ~ .btn { margin-left: 0; }
-}
-/* narrow phones: only the language you can switch to */
-@media (max-width: 400px) {
-  .lang-toggle button[aria-pressed='true'] { display: none; }
-  .lang-toggle button + button { border-left: 0; }
-}
 /* the header button's short label, so logo, language and button fit a 320 px phone */
 .nav .btn .short { display: none; }
-@media (max-width: 380px) {
+@media (max-width: 540px) {
   .nav .btn .long { display: none; }
   .nav .btn .short { display: inline; }
 }
@@ -387,7 +369,7 @@ figcaption { margin-top: 12px; font: 13px/1.5 var(--mono); color: var(--muted); 
 .tz-ring { fill: none; stroke: var(--accent); stroke-width: 3; opacity: 0.9; animation: tz-pulse 1.6s ease-out infinite; transform-origin: 164px 30px; }
 .tz-btn.pressed .tz-ring { display: none; }
 .tz-btn:focus-visible .tz-btn-body { stroke: var(--accent); stroke-width: 3; }
-@keyframes tz-pulse { from { transform: scale(0.85); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes tz-pulse { from { opacity: 1; } to { opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) { .tz-ring { animation: none; } }
 .tz-res rect { fill: #d9b778; }
 .tz-bands { stroke: #3a2a14; stroke-width: 4; }
@@ -410,3 +392,29 @@ figcaption { margin-top: 12px; font: 13px/1.5 var(--mono); color: var(--muted); 
   .hero-copy > .req { order: 6; }
   .cta .btn.ghost { display: none; }
 }
+.home-lang { margin-left:auto; max-width: 9em; min-height:40px; background:var(--surface-2); color:var(--text); border:1px solid var(--border-strong); border-radius:8px; padding: 0 6px; font:inherit; }
+.home-play { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 26px; padding:16px; }
+.home-play a { color:var(--accent); padding:8px 0; }
+.hero-teaser [data-pad], .tz-wire { display:none; }
+.testing [data-pad] { display:block; cursor:pointer; outline:none; }
+.testing [data-pad] circle:last-child { fill:#ffcf61; stroke:#fff1b7; stroke-width:2px; }
+.testing [data-pad]:focus-visible circle:first-child { stroke:white; stroke-width:2px; }
+.testing [data-pad].connected circle:last-child { fill:#fff; }
+.lit .tz-wire { display:block; stroke:#ffc759; stroke-width:5px; fill:none; }
+.lit .tz-led-body { fill:#fff2ba; stroke:#ff6644; filter: drop-shadow(0 0 9px #ff432d); }
+@media(max-width:540px) { .home-lang { max-width: 28vw; } .nav .home-lang ~ .btn { margin-left:0; } }
+.practice { max-width: 960px; margin: auto; padding: clamp(18px, 5vw, 56px); }
+.practice h1 { font-size: clamp(30px, 6vw, 58px); line-height: 1.1; }
+.practice-grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:24px; margin:32px 0; }
+.practice-grid img { max-height:220px; margin:auto; }
+.practice-grid section { padding:24px; background:var(--surface-2); border:1px solid var(--border-strong); border-radius:16px; }
+.practice-grid button { width:100%; margin-top:10px; white-space:normal; height:auto; min-height:46px; }
+.practice-grid [role=status] { color:var(--accent); }
+
+@media (max-width: 1040px) { .nav:has(.home-lang) nav { display:none; } }
+@media (max-width: 540px) {
+  .nav:has(.home-lang) { gap:8px; padding-inline:12px; }
+  .nav .home-lang { min-width:0; flex:1; }
+  .nav:has(.home-lang) .btn { flex:none; }
+}
+@media (max-width: 360px) { .nav:has(.home-lang) .wordmark { display:none; } }

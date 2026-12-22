@@ -27,6 +27,16 @@ agents"; it has the exact schemas, the hard rules and a validate-and-fix loop.
 
 - [community/index.json](https://deadboard.org/community/index.json): every mod listed in the app's Community tab (file, size, SHA-256, what it adds)
 
+## Interactive practice
+
+- [Electronics troubleshooting](https://deadboard.org/electronics-troubleshooting.html)
+- [Hardware hacking simulator](https://deadboard.org/hardware-hacking-simulator.html)
+- [Laptop motherboard repair](https://deadboard.org/laptop-motherboard-repair.html)
+- [Multimeter simulator](https://deadboard.org/multimeter-simulator.html)
+- [Oscilloscope simulator](https://deadboard.org/oscilloscope-simulator.html)
+- [PCB repair game](https://deadboard.org/pcb-repair-game.html)
+- [Soldering simulator](https://deadboard.org/soldering-simulator.html)
+
 ## Learn
 
 - [Learn board-level PCB repair](https://deadboard.org/learn.html): written curriculum and interactive labs

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Electronics troubleshooting — DEADBOARD</title>
+  <meta name="description" content="A fuse has blown and the 5 V rail is dead. Use a meter and the simulated current-limited supply to look for the cause." />
+  <link rel="canonical" href="https://deadboard.org/electronics-troubleshooting.html" />
+  <meta property="og:title" content="Free Electronics troubleshooting — DEADBOARD" />
+  <meta property="og:description" content="A fuse has blown and the 5 V rail is dead. Use a meter and the simulated current-limited supply to look for the cause." />
+  <meta property="og:url" content="https://deadboard.org/electronics-troubleshooting.html" />
+  <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <main class="practice">
+    <a class="wordmark" href="./">DEADBOARD</a>
+    <h1 data-t>Electronics troubleshooting</h1>
+    <p data-t>A fuse has blown and the 5 V rail is dead. Use a meter and the simulated current-limited supply to look for the cause.</p>
+    <div class="practice-grid">
+      <div>
+        <img src="./thumbs/builtin-smoke-test.webp" alt="Board for this exercise" data-t-attr="alt">
+        <p data-t>Measure resistance from the load side to ground with power off. Locate the fault on the virtual board before replacing the fuse.</p>
+        <a class="btn primary" href="./app.html?board=builtin-smoke-test" data-t>Start the simulation →</a>
+      </div>
+      <section>
+        <h2 data-t>Quick check</h2>
+        <p data-t>What is the first check before replacing the fuse?</p>
+        <button class="btn" data-answer="0" data-t>Bypass the fuse</button>
+        <button class="btn" data-answer="1" data-t>Check the unpowered rail for a short</button>
+        <p role="status"></p>
+        <p hidden data-t>A fault downstream can blow a replacement fuse. A low reading is a clue, so compare it with the expected circuit.</p>
+      </section>
+    </div>
+    <nav class="home-play"><a href="./learn-shorts.html" data-t>Read the guide</a><a href="./#practice" data-t>More practice</a></nav>
+  </main>
+  <script type="module" src="./src/home/practice.ts"></script>
+</body>
+</html>

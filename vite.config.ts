@@ -158,7 +158,7 @@ function ruHomePage(): Plugin {
     return typeof v === 'string' ? v : key;
   };
   const renderRuHome = () => {
-    const title = ruText('DEADBOARD — bring dead boards back');
+    const title = ruText('DEADBOARD — Free PCB Repair Simulator and Electronics Repair Game');
     const desc = 'Стенд компонентного ремонта плат в браузере: мультиметр, ЛБП с током старта, осциллограф, тепловизор и пайка на настоящих открытых платах. Тренируйтесь как мастер или решайте задачи на ремонт.';
     const ogDesc = 'Стенд компонентного ремонта плат в браузере. Прозванивайте, измеряйте, подавайте ток, паяйте.';
     let html = readFileSync('index.html', 'utf8')
@@ -185,8 +185,6 @@ function ruHomePage(): Plugin {
       return `<${tag}${rest}>`;
     });
     html = html
-      .replace('data-lang="en"', 'data-lang="en" aria-pressed="false"')
-      .replace('data-lang="ru"', 'data-lang="ru" aria-pressed="true"')
       .replaceAll('href="./app.html"', 'href="./app.html?lang=ru"')
       .replaceAll('href="./app.html?tutorial=1"', 'href="./app.html?lang=ru&amp;tutorial=1"')
       .replaceAll('href="./app.html?feedback"', 'href="./app.html?lang=ru&amp;feedback"');
@@ -219,6 +217,13 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: 'index.html',
+        'multimeter-simulator': 'multimeter-simulator.html',
+        'soldering-simulator': 'soldering-simulator.html',
+        'pcb-repair-game': 'pcb-repair-game.html',
+        'oscilloscope-simulator': 'oscilloscope-simulator.html',
+        'electronics-troubleshooting': 'electronics-troubleshooting.html',
+        'laptop-motherboard-repair': 'laptop-motherboard-repair.html',
+        'hardware-hacking-simulator': 'hardware-hacking-simulator.html',
         ru: 'ru.html',
         app: 'app.html',
         learn: 'learn.html',

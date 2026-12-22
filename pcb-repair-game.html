@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free PCB repair game — DEADBOARD</title>
+  <meta name="description" content="The supply is healthy and a diode refuses to light. Practice reading polarity markings and fixing a misplaced component." />
+  <link rel="canonical" href="https://deadboard.org/pcb-repair-game.html" />
+  <meta property="og:title" content="Free PCB repair game — DEADBOARD" />
+  <meta property="og:description" content="The supply is healthy and a diode refuses to light. Practice reading polarity markings and fixing a misplaced component." />
+  <meta property="og:url" content="https://deadboard.org/pcb-repair-game.html" />
+  <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <main class="practice">
+    <a class="wordmark" href="./">DEADBOARD</a>
+    <h1 data-t>PCB repair game</h1>
+    <p data-t>The supply is healthy and a diode refuses to light. Practice reading polarity markings and fixing a misplaced component.</p>
+    <div class="practice-grid">
+      <div>
+        <img src="./thumbs/builtin-tut-polarity.webp" alt="Board for this exercise" data-t-attr="alt">
+        <p data-t>Compare the LED orientation with the board marking. Turn off power before reworking the part, then test the repair.</p>
+        <a class="btn primary" href="./app.html?board=builtin-tut-polarity" data-t>Start the simulation →</a>
+      </div>
+      <section>
+        <h2 data-t>Quick check</h2>
+        <p data-t>What happens if an LED is fitted backwards at a low voltage below reverse breakdown?</p>
+        <button class="btn" data-answer="0" data-t>It shines brighter</button>
+        <button class="btn" data-answer="1" data-t>It stays dark</button>
+        <p role="status"></p>
+        <p hidden data-t>An LED normally conducts in one direction. Reversing it blocks the current needed for light.</p>
+      </section>
+    </div>
+    <nav class="home-play"><a href="./learn.html" data-t>Read the guide</a><a href="./#practice" data-t>More practice</a></nav>
+  </main>
+  <script type="module" src="./src/home/practice.ts"></script>
+</body>
+</html>

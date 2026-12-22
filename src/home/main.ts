@@ -5,7 +5,7 @@ import './home.css';
 import { markSvg } from '../ui/logo';
 import { icon } from '../ui/icons';
 import { initAnalytics, onFirstHide, scrollBucket, secondsBucket, SITE_HOST, trackEvent, visibleClock } from '../analytics';
-import { initI18n, lang, saveLanguage, t } from '../i18n';
+import { LANGUAGES, initI18n, lang, saveLanguage, t } from '../i18n';
 import { translatePage } from './translate';
 
 initAnalytics();
@@ -77,48 +77,78 @@ async function setLanguage(code?: string) {
   await initI18n(staticRu ? 'ru' : code);
   if (hasTranslatable) {
     translatePage();
-    document.title = lang() === 'en' ? TITLE : t('DEADBOARD — bring dead boards back');
+    document.title = lang() === 'en' ? TITLE : t('DEADBOARD — Free PCB Repair Simulator and Electronics Repair Game');
   }
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === (staticRu ? 'ru' : lang())));
+  if (language) {
+    language.value = lang();
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href*="app.html"]')) {
+      const url = new URL(link.href);
+      url.searchParams.set('lang', lang());
+      link.href = url.href;
+    }
+  }
   document.documentElement.classList.remove('i18n-wait');
   relabelBoard?.();
 }
 let relabelBoard: (() => void) | undefined;
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-lang]')) {
-  b.addEventListener('click', () => {
-    if (staticRu) {
-      if (b.dataset.lang === 'en') { saveLanguage('en'); location.href = './'; }
-      return;
-    }
-    if (b.dataset.lang === lang()) return;
-    saveLanguage(b.dataset.lang!); // the app opens in the same language
-    void setLanguage(b.dataset.lang);
-  });
+const language = document.querySelector<HTMLSelectElement>('.home-lang');
+if (language) {
+  for (const l of LANGUAGES) language.add(new Option(l.name, l.code));
+  language.onchange = () => {
+    saveLanguage(language.value);
+    if (staticRu) location.href = './?lang=' + language.value;
+    else void setLanguage(language.value);
+  };
 }
 void setLanguage().catch(() => document.documentElement.classList.remove('i18n-wait'));
 
 for (const el of document.querySelectorAll<HTMLElement>('[data-year]')) el.textContent = String(new Date().getFullYear());
 
-// A tiny playable first repair in the hero (index.html .hero-teaser), on every screen. Pressing SW1 leaves
-// the LED dark and the supply at 0.0 mA; the way to find out why is the bench.
+// The warm-up uses an illustrative circuit only. It never awards a simulator win.
 const teaser = document.querySelector<HTMLElement>('[data-teaser]');
 if (teaser) {
   const btn = teaser.querySelector<SVGGElement>('[data-teaser-btn]')!;
+  const pads = [...teaser.querySelectorAll<SVGGElement>('[data-pad]')];
   const cap = teaser.querySelector<HTMLElement>('[data-teaser-cap]')!;
   const amps = teaser.querySelector<SVGTextElement>('[data-teaser-amps]')!;
-  // after the press the hero's main button becomes the next step: "Find the fault →" on the same link
-  const cta = document.querySelector<HTMLAnchorElement>('.hero .cta a[data-cta="hero"]');
-  const press = () => {
-    btn.classList.add('down', 'pressed');
-    setTimeout(() => btn.classList.remove('down'), 180);
-    amps.textContent = '0.0 mA';
-    cap.textContent = t('Dead: 0.0 mA. Something on this board is broken.');
-    if (cta) cta.innerHTML = t('Find the fault <span aria-hidden="true">→</span>');
-    if (teaserState === 'none') teaserState = 'pressed';
+  const cta = document.querySelector<HTMLAnchorElement>('.hero .cta a[data-cta="hero"]')!;
+  let pressed = false, first = -1, fixed = false;
+  relabelBoard = () => {
+    if (!pressed) return;
+    cap.textContent = fixed ? t('Your first repair! The jumper closed the circuit.')
+      : first < 0 ? t('The trace is broken. Tap the two gold pads to fit a jumper.') : t('Tap the other pad to finish the jumper.');
+    cta.textContent = fixed ? t('Try the multimeter →') : t('Open the bench');
   };
-  btn.addEventListener('click', press);
-  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
-  cta?.addEventListener('click', () => { if (teaserState === 'pressed') teaserState = 'went'; });
+  function activate(el: SVGGElement, action: () => void) {
+    el.addEventListener('click', action);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); action(); }
+    });
+  }
+  activate(btn, () => {
+    if (pressed) return;
+    pressed = true;
+    teaser.classList.add('testing');
+    btn.classList.add('pressed');
+    amps.textContent = '0.0 mA';
+    if (teaserState === 'none') teaserState = 'pressed';
+    relabelBoard?.();
+    pads[0].focus();
+  });
+  pads.forEach((pad, i) => activate(pad, () => {
+    if (!pressed || fixed || first === i) return;
+    pad.classList.add('connected');
+    if (first < 0) { first = i; pads[1-i].focus(); }
+    else {
+      fixed = true;
+      teaser.classList.add('lit');
+      amps.textContent = '✓';
+      cta.href = './app.html?tutorial=1&lang=' + lang();
+      cta.focus({ preventScroll: true });
+    }
+    relabelBoard?.();
+  }));
+  cta.addEventListener('click', () => { if (teaserState === 'pressed') teaserState = 'went'; });
 }
 
 // "N boards fixed by players in the last 30 days", from the public stats (stats.html); only on the

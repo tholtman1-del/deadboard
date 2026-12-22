@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Multimeter simulator — DEADBOARD</title>
+  <meta name="description" content="Trace a dead flashlight from the battery to the LED. Practice reading volts and checking continuity on the same board." />
+  <link rel="canonical" href="https://deadboard.org/multimeter-simulator.html" />
+  <meta property="og:title" content="Free Multimeter simulator — DEADBOARD" />
+  <meta property="og:description" content="Trace a dead flashlight from the battery to the LED. Practice reading volts and checking continuity on the same board." />
+  <meta property="og:url" content="https://deadboard.org/multimeter-simulator.html" />
+  <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <main class="practice">
+    <a class="wordmark" href="./">DEADBOARD</a>
+    <h1 data-t>Multimeter simulator</h1>
+    <p data-t>Trace a dead flashlight from the battery to the LED. Practice reading volts and checking continuity on the same board.</p>
+    <div class="practice-grid">
+      <div>
+        <img src="./thumbs/builtin-first-light.webp" alt="Board for this exercise" data-t-attr="alt">
+        <p data-t>Press SW1 and measure the voltage at R1.2. Switch off power, select Ω and compare R1.2 with D1.2.</p>
+        <a class="btn primary" href="./app.html?board=builtin-first-light" data-t>Start the simulation →</a>
+      </div>
+      <section>
+        <h2 data-t>Quick check</h2>
+        <p data-t>Which reading tells you that two isolated pads have no conducting path between them?</p>
+        <button class="btn" data-answer="1" data-t>OL in resistance mode</button>
+        <button class="btn" data-answer="0" data-t>0 Ω</button>
+        <p role="status"></p>
+        <p hidden data-t>With power off, OL means the resistance is beyond the meter range. Near zero means the pads are connected.</p>
+      </section>
+    </div>
+    <nav class="home-play"><a href="./learn-multimeter.html" data-t>Read the guide</a><a href="./#practice" data-t>More practice</a></nav>
+  </main>
+  <script type="module" src="./src/home/practice.ts"></script>
+</body>
+</html>

@@ -56,3 +56,18 @@ for (const p of plans) {
 assert(slowest < 3000, `slowest daily took ${Math.round(slowest)} ms (phones are slower: keep the pool small)`);
 
 console.log(`daily: ok (${plans.length} days, ${DAILY_POOL.length} boards, slowest ${Math.round(slowest)} ms)`);
+
+// A replay of a shared, older puzzle must never lengthen today's streak.
+const { calendar, career, jobs, validDay, weekly } = await import('../src/scenarios/shop');
+const repair = (date: string, daily = date, id = jobs[0]) => ({ date, daily, id, probes: 3, moves: 1, hints: 0 });
+const log = [repair('2026-12-20'), repair('2026-12-21'), repair('2026-12-22', '2026-12-18')];
+assert(calendar(log, '2026-12-22').streak === 2, 'open day keeps streak');
+assert(calendar(log, '2026-12-23').streak === 0, 'missed day resets streak');
+assert(calendar(log, '2026-12-22').days.filter(d => d.done).length === 2, 'archive excluded');
+assert(validDay('2028-02-29') && !validDay('2026-02-29') && !validDay('2026-2-2'), 'calendar validation');
+assert(career(new Set()).available.length === 3, 'three starter tickets');
+assert(career(new Set(jobs.slice(0, 3))).available[0] === jobs[3], 'jobs unlocked');
+assert(career(new Set(jobs)).available.length === 0, 'shop complete');
+const monday = '2026-12-21', theme = weekly([], monday);
+assert(weekly([repair('2026-12-20', '', theme.ids[0])], monday).remaining.length === 3, 'Sunday outside current week');
+assert(weekly([repair(monday, '', theme.ids[0])], monday).remaining.length === 2, 'Monday starts new week');

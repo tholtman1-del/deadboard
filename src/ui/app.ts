@@ -1,3 +1,5 @@
+import './shop.css';
+import { calendar, career, jobs, readRepairs, saveRepair, tickets, validDay, weekly } from '../scenarios/shop';
 import type { Board, Component, LedColor, Objective, Scenario, Side, V2 } from '../types';
 import { clearFault, injectFault, listFaults, rng, setFaultRangeOverlay, severityHint, type FaultClass } from '../faults';
 import { buildFaultRegistry, faultTypesFor, injectFaultType, type FaultRegistry } from '../mods/faulttypes';
@@ -353,6 +355,8 @@ export class PcbApp {
   private revealedFlag: string | null = null;
   /** Faults the next generated problem gets (1–3), and whether one is being generated. */
   private genFaults = 1;
+  // Only offer quick sharing on problems generated here from shipped exercises.
+  private shareableProblems = new WeakSet<Scenario>();
   /** Difficulty of a problem made from a board without checks (an import): its number of faults. */
   private makeFaults = 2;
   private generating = false;
@@ -374,6 +378,11 @@ export class PcbApp {
   /** Today's daily repair once built (src/scenarios/daily.ts), and while it is being built. */
   private dailyScenario: Scenario | null = null;
   private dailyBusy = false;
+  private dailyDateKey = '';
+  private repairs = readRepairs();
+  private shopOpen = new URLSearchParams(location.search).has('shop');
+  private probes = 0;
+  private loggedRepair = false;
   private showMods = false;
   /** Mods window tab, and the mod.io browser's state (set up at build time, see src/mods/modio.ts). */
   private modsView: 'installed' | 'community' | 'browse' = 'installed';
@@ -723,7 +732,7 @@ export class PcbApp {
       localStorage.removeItem('pcbfix_tut_dismissed');
       this.tutorialOpen = true;
     }
-    if (params.has('boards')) {
+    if (params.has('boards') || this.shopOpen) {
       this.showBoards = true;
     }
     if (params.has('feedback')) this.showFeedback = true;
@@ -743,7 +752,9 @@ export class PcbApp {
       const qBoard = params.get('board');
       const want = reopen >= 0 ? reopen : qBoard ? this.scenarios.findIndex((s) => s.id === qBoard) : -1;
       this.loadScenario(this.scenarios[0]);
-      if (want > 0) await this.openScenario(want);
+      const date = params.get('daily');
+      if (date !== null && (date === '' || (validDay(date) && date <= dailyKey()))) await this.playDaily(date || dailyKey());
+      else if (want > 0) await this.openScenario(want);
     }
 
     this.bindEvents();
@@ -2434,8 +2445,12 @@ export class PcbApp {
       return;
     }
     const sc = res.scenario, n = res.faults.length;
+    if (this.shareableProblems.has(parent) || parent === this.dailyScenario ||
+        (this.scenarios.includes(parent) && this.shippedIds.has(parent.id) && /^(builtin|demo)-/.test(parent.id))) {
+      this.shareableProblems.add(sc);
+    }
     // one generated problem per board in the list: the newest replaces the last
-    const prev = this.scenarios.findIndex((s) => s.generated?.from === sc.generated!.from);
+    const prev = this.scenarios.findIndex((s) => s !== this.dailyScenario && s.generated?.from === sc.generated!.from);
     if (prev >= 0) this.scenarios[prev] = sc;
     else this.scenarios.push(sc);
     this.loadScenario(sc);
@@ -2486,6 +2501,8 @@ export class PcbApp {
     this.undoStack = [];
     this.redoStack = [];
     this.moves = 0;
+    this.loggedRepair = false;
+    this.probes = 0;
     this.hintsShown = 0;
     this.selectedNet = -1;
     this.selectedCompId = null;
@@ -3357,6 +3374,11 @@ export class PcbApp {
   /** A board fixed in this page load (for "bench left early": how far the visit got). */
   private trackFix() {
     this.trackedFixes.add(this.activeScenario.id);
+    const sc = this.activeScenario;
+    const daily = sc === this.dailyScenario ? this.dailyDateKey : undefined;
+    if (this.loggedRepair || (!daily && !this.shippedIds.has(sc.id)) || !sc.objectives.length) return;
+    this.loggedRepair = true;
+    saveRepair(this.repairs, { id: sc.id, date: dailyKey(), daily, probes: this.probes, moves: this.moves, hints: this.hintsShown });
   }
 
   private async runVerify() {
@@ -4428,6 +4450,7 @@ export class PcbApp {
   private placeProbe(which: 'red' | 'black', pt: V2, side: Side) {
     this.noteOnce('tool');
     this.attempts?.tool('dmm');
+    this.probes++;
     this.attempts?.probe();
     const hit = netAt(this.board, this.conn, pt, side, this.vizMode === 'xray');
     const pin: ProbePin = hit
@@ -5516,7 +5539,8 @@ export class PcbApp {
     // an unfinished last step: its own action leads, not the button that closes the guide
     const nextPrimary = isLast ? done && !nextId : done;
     const quickPrimary = isLast && !done && !repairOpen;
-    const quickHtml = repairOpen ? '' : this.tutQuickHtml(step, quickPrimary);
+    const press = step.quickAction?.id === 'press-switch';
+    const quickHtml = repairOpen || (press && done) ? '' : this.tutQuickHtml(step, quickPrimary || press);
     const repairNote = !repairOpen ? '' : `<div class="tut-goal-txt tut-warn">${this.esc(this.mobile ? t('Not repaired yet: tap Back.') : t('Not repaired yet: go Back to “{step}”.', { step: t(repairOpen.title) }))}</div>`;
     const lastLabel = done ? t('Finish') : t('Close');
 
@@ -5631,6 +5655,16 @@ export class PcbApp {
         this.renderUI();
       };
       const actions: Record<string, () => void> = {
+        'press-switch': () => {
+          if (!step.target) return;
+          const [x, y] = step.target.pos;
+          const sw = this.board.components.find(c => c.kind === 'switch' && c.at[0] === x && c.at[1] === y);
+          if (!sw) return;
+          sw.state.closed = true;
+          sfxClick();
+          this.recompute(false);
+          this.renderUI();
+        },
         'view-3d': () => { this.camera.setMode('3d'); this.renderUI(); },
         'viz-heatmap': () => { this.vizMode = 'heatmap'; this.renderUI(); },
         'flip-bottom': () => flipTo('B'),
@@ -5716,6 +5750,9 @@ export class PcbApp {
       || (inTutTrack && (TUTORIAL_SCENARIO_IDS.every((id) => this.solvedIds.has(id)) || s.id === TUTORIAL_SCENARIO_IDS[TUTORIAL_SCENARIO_IDS.length - 1]));
 
     this.sideBodyEl.innerHTML = `
+      ${s === this.dailyScenario ? `<button class="btn" id="share-daily">${t('Share daily challenge')}</button>` : ''}
+      ${this.shareableProblems.has(s) ? `<button class="btn" id="share-problem">${t('Copy original challenge link')}</button>` : ''}
+      ${this.loggedRepair && jobs.includes(s.id) ? `<button class="btn" id="shop-return">${t('Repair shop')} · ${t(career(this.solvedIds).rank)}</button>` : ''}
       ${this.nextRepairHtml()}
       <div class="card">
         <div class="card-title lg">
@@ -5909,6 +5946,19 @@ ${s.answer ? '' : `
     this.sideBodyEl.querySelectorAll<HTMLElement>('[data-next-board]').forEach((b) => b.addEventListener('click', () => {
       void this.openScenario(Number(b.dataset.nextBoard)).then(() => this.refreshScenarioSelect());
     }));
+    this.sideBodyEl.querySelector('#shop-return')?.addEventListener('click', () => {
+      this.bpTab = 'today';
+      this.shopOpen = true;
+      this.openBoardCatalog();
+    });
+    this.sideBodyEl.querySelector('#share-problem')?.addEventListener('click', async () => {
+      // The starting scenario stays untouched while the player repairs its clone.
+      const packed = await packText(serializeScenario(s));
+      const link = 'https://deadboard.org/app.html#s=' + packed;
+      try { await navigator.clipboard.writeText(link); this.toast(t('Link copied'), 'success'); }
+      catch { prompt(t('Copy this link:'), link); }
+    });
+    this.sideBodyEl.querySelector('#share-daily')?.addEventListener('click', () => void this.shareDaily(this.dailyDateKey));
     this.sideBodyEl.querySelector('#btn-copy-flag')?.addEventListener('click', async () => {
       if (this.revealedFlag) {
         await navigator.clipboard?.writeText(this.revealedFlag);
@@ -6635,6 +6685,7 @@ ${s.answer ? '' : `
             <div class="row wrap"><button class="btn primary" data-bp-tab="library">${icon('grid', 13)}<span>${t('Open the Library')}</span></button><button class="btn" data-bp-act="mods">${icon('box', 13)}<span>${t('Mods')}</span></button></div>
           </div>
           ${this.dailyStrip()}
+        ${this.shopHtml()}
           ${this.courseStrips()}
           ${this.pickerPath(null)}
         </div>`;
@@ -6668,6 +6719,7 @@ ${s.answer ? '' : `
           </div>
         </div>
         ${this.dailyStrip()}
+        ${this.shopHtml()}
         ${this.courseStrips()}
         <div class="bp-row">
           ${alts.length ? (this.mobile ? `<div class="bp-or"><div class="bp-h">${t('Or try')}</div><div class="bp-swipe">${altCards}</div></div>` : altCards) : ''}
@@ -6677,17 +6729,61 @@ ${s.answer ? '' : `
   }
 
   private dailyDate(key: string): { day: string; month: string; label: string } {
-    const d = new Date(`${key}T12:00:00Z`), loc = lang() === 'ru' ? 'ru-RU' : 'en-GB';
+    const d = new Date(`${key}T12:00:00Z`), loc = lang() === 'en' ? 'en-GB' : lang();
     const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(loc, { ...o, timeZone: 'UTC' });
     return { day: f({ day: 'numeric' }), month: f({ month: 'short' }).replace('.', ''), label: f({ day: 'numeric', month: 'short' }) };
   }
 
-  /** Today's daily repair: one generated puzzle per UTC day, the same for every player (src/scenarios/daily.ts). */
+  private shopHtml(): string {
+    const today = dailyKey();
+    const shop = career(this.solvedIds), week = weekly(this.repairs, today);
+    const { streak, days } = calendar(this.repairs, today);
+    const job = (id: string, ticket = false) => {
+      const i = this.scenarios.findIndex(s => s.id === id);
+      if (i < 0) return '';
+      const n = this.boardNames(this.scenarios[i]);
+      return `<div class="job"><div><b>${ticket ? '#' + (jobs.indexOf(id) + 1) + ' · ' : ''}${this.esc(n.name)}</b><small>${this.esc(ticket ? t(tickets[id]) : n.symptom)}</small></div>
+        <button class="btn" data-bp-start="${this.scenarios[i] === this.activeScenario && !this.loggedRepair ? 'close' : i}">${t('Play')}</button></div>`;
+    };
+    const recent = this.repairs.slice(0, 10).map(r => {
+      const sc = this.scenarios.find(s => s.id === r.id);
+      const name = r.daily ? t('Daily repair') : sc ? this.boardNames(sc).name : t('Board fixed');
+      const best = this.repairs.filter(x => x.id === r.id).reduce((min, x) => Math.min(min, x.probes), r.probes);
+      return `<div class="job"><div>${this.esc(r.date)} · ${this.esc(name)}<small>${t('Probes {p} · best {b} · hints {h}', { p: r.probes, b: best, h: r.hints })}</small></div></div>`;
+    }).join('');
+    return `<details class="shop" ${this.shopOpen ? 'open' : ''}>
+      <summary>${t('Repair shop')} · ${t(shop.rank)} <span>${shop.count}/${jobs.length} · ${t('Streak: {n} days', { n: streak })}</span></summary>
+      <progress value="${shop.count}" max="${jobs.length}"></progress>
+      <p>${shop.available.length ? t('Finish the open jobs to unlock the next set. Free play stays open in the Library.') : t('All jobs complete!')}</p>
+      ${shop.available.map(id => job(id, true)).join('')}
+      <h4>${t('This week')} · ${t(week.title)} · ${week.ids.length - week.remaining.length}/${week.ids.length}</h4>
+      ${week.remaining.map(id => job(id)).join('')}
+      <h4>${t('Daily repairs · last 14 days (UTC)')}</h4>
+      <div class="dates">${days.map(d => `<time datetime="${d.date}" title="${d.date}" class="${d.done ? 'done' : ''}">${d.date.slice(-2)}${d.done ? '✓' : ''}</time>`).join('')}</div>
+      <button class="btn" data-bp-act="share-daily">${t('Share daily challenge')}</button>
+      ${recent ? `<h4>${t('Recent repairs')}</h4>${recent}` : ''}
+    </details>`;
+  }
+
+  private async shareDaily(key: string) {
+    const r = this.repairs.find(x => x.daily === key);
+    const url = 'https://deadboard.org/app.html?daily=' + key;
+    const text = [`DEADBOARD · ${t('Daily repair')} · ${key}`,
+      r ? t('Board fixed') + ' ✓ · ' + t('Probes {p} · moves {m} · hints {h}', { p: r.probes, m: r.moves, h: r.hints }) : '',
+      url].filter(Boolean).join('\n');
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); this.toast(t('Link copied'), 'success'); }
+    } catch (e) {
+      if (!(e instanceof Error && e.name === 'AbortError')) prompt(t('Copy this link:'), text);
+    }
+  }
+
   private dailyStrip(): string {
     const plan = dailyPlan(dailyKey());
     const parent = this.scenarios.find((s) => s.id === plan.boardId);
     if (!parent || !referenceBoard(parent)) return '';
-    const done = this.solvedIds.has(plan.id);
+    const done = this.solvedIds.has(plan.id) || this.repairs.some(r => r.daily === plan.key);
     const ms = msToNextDaily();
     const next = t('{h} h {m} min', { h: Math.floor(ms / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000) });
     const date = this.dailyDate(plan.key);
@@ -6749,9 +6845,9 @@ ${s.answer ? '' : `
   }
 
   /** Builds today's daily (or reopens it) and puts it on the bench. */
-  private async playDaily() {
+  private async playDaily(key = dailyKey()) {
     if (this.dailyBusy) return;
-    const plan = dailyPlan(dailyKey());
+    const plan = dailyPlan(key);
     const have = this.scenarios.findIndex((s) => s.id === plan.id);
     if (have >= 0) { void this.openScenario(have); return; }
     const parent = this.scenarios.find((s) => s.id === plan.boardId);
@@ -6770,8 +6866,9 @@ ${s.answer ? '' : `
     const old = this.dailyScenario ? this.scenarios.indexOf(this.dailyScenario) : -1;
     if (old >= 0) this.scenarios[old] = res.scenario;
     else this.scenarios.push(res.scenario);
+    this.dailyDateKey = key;
     this.dailyScenario = res.scenario;
-    res.scenario.meta.description = t('Today\'s daily repair: the same puzzle for every player, {n} fault on a board you may know. A new one comes at midnight UTC.|Today\'s daily repair: the same puzzle for every player, {n} faults on a board you may know. A new one comes at midnight UTC.', { n: res.faults.length });
+    res.scenario.meta.description = key !== dailyKey() ? t('Daily repair') + ' · ' + key : t('Today\'s daily repair: the same puzzle for every player, {n} fault on a board you may know. A new one comes at midnight UTC.|Today\'s daily repair: the same puzzle for every player, {n} faults on a board you may know. A new one comes at midnight UTC.', { n: res.faults.length });
     this.refreshScenarioSelect();
     this.loadScenario(res.scenario);
     const n = res.faults.length;
@@ -7011,6 +7108,9 @@ ${s.answer ? '' : `
       </div>`;
 
     this.modalRootEl.querySelectorAll<HTMLElement>('[data-scroll]').forEach((el) => { const v = scroll.get(el.dataset.scroll!); if (v) el.scrollTop = v; });
+    const shop = this.modalRootEl.querySelector<HTMLDetailsElement>('details.shop');
+    if (shop && this.shopOpen) shop.parentElement?.prepend(shop);
+    shop?.addEventListener('toggle', () => { this.shopOpen = shop.open; });
     const searchEl = this.modalRootEl.querySelector<HTMLInputElement>('#bp-search');
     if (searchFocused && searchEl) { searchEl.focus(); searchEl.setSelectionRange(caret, caret); }
     this.modalRootEl.querySelector<HTMLDetailsElement>('.bp-more')?.addEventListener('toggle', (e) => { this.bpMoreOpen = (e.target as HTMLDetailsElement).open; });
@@ -7048,6 +7148,7 @@ ${s.answer ? '' : `
         case 'allskills': this.bpAllSkills = !this.bpAllSkills; break;
         case 'clear': this.boardSearch = ''; this.bpBand = 'all'; this.bpKind = 'all'; this.bpSkill = 'all'; this.bpHideSolved = false; break;
         case 'close-details': if (target !== el && el.classList.contains('bp-sheet-bg')) return; this.bpSel = null; break;
+        case 'share-daily': void this.shareDaily(dailyKey()); return;
         case 'daily': closeModal(); void this.playDaily(); return;
         case 'guide': this.openGuide('about', 'boards'); return;
         case 'course': this.bpTab = 'library'; this.bpKind = d.bpCourse === 'hacking' ? 'hack' : 'track'; this.bpBand = 'all'; this.bpSkill = 'all'; this.boardSearch = ''; this.bpSel = null; break;

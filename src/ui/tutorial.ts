@@ -110,7 +110,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     task: 'Click push button SW1 to press it. Does LED D1 light up?',
     phone: 'Tap push button SW1. Does LED D1 light up?',
     target: { pos: [40, 27], side: 'F', radius: 5.5, zoomHalfH: 13, label: 'Push button SW1' },
-    quickAction: { id: 'tool-inspect', label: 'Select tool (1)' },
+    quickAction: { id: 'press-switch', label: 'Press SW1' },
     isDone: (st) => !!compByRef(st.board, 'SW1')?.state.closed,
   },
   {

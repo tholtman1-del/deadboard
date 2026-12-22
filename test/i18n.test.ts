@@ -4,7 +4,7 @@
 //
 // Strings come from the code (`t('…')`, `tk('…')`, `translate('…')` literals) and from data that is
 // translated where it is shown: built-in and demo boards, tutorial steps, tool tables.
-import { LANGUAGES, detectLanguage, isPluralKey, t, useCatalog, type Catalog, type Entry } from '../src/i18n';
+import { LANGUAGES, initI18n, lang, detectLanguage, isPluralKey, t, useCatalog, type Catalog, type Entry } from '../src/i18n';
 import ru from '../src/i18n/ru';
 import { builtinScenarios } from '../src/scenarios/builtin';
 import { TUTORIALS_BY_SCENARIO, TUTORIAL_TOPICS } from '../src/ui/tutorial';
@@ -65,16 +65,32 @@ for (const [id, steps] of Object.entries(TUTORIALS_BY_SCENARIO)) {
 }
 for (const topics of Object.values(TUTORIAL_TOPICS)) for (const x of topics) add(x, 'tutorial topics');
 for (const x of [...Object.values(TOOL_SHORT), ...Object.values(TOOL_TIP_PHONE)]) add(x, 'touch.ts');
-for (const k of homeKeys(readFileSync(join(root, 'index.html'), 'utf8'))) add(k, 'index.html');
+for (const file of readdirSync(root).filter(f => f.endsWith('.html'))) {
+  const html = readFileSync(join(root, file), 'utf8');
+  if (file === 'index.html' || html.includes('src/home/practice.ts')) {
+    for (const k of homeKeys(html)) add(k, file);
+  }
+}
 
 // ---- each maintained language ----
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const tags = (s: string) => [...s.matchAll(/<\/?([a-z]+)/g)].map((m) => m[0]).join(' ');
 const forms = (e: Entry): string[] => (typeof e === 'string' ? [e] : Object.values(e));
-for (const [code, cat] of Object.entries(MAINTAINED)) {
+const partial: Record<string, Catalog> = {};
+for (const { code } of LANGUAGES) {
+  if (code === 'en' || code in MAINTAINED) continue;
+  await initI18n(code);
+  assert(lang() === code && t('Press SW1') !== 'Press SW1', code + ' onboarding loaded');
+  partial[code] = (await import('../src/i18n/' + code)).default;
+}
+await initI18n('en');
+assert(detectLanguage('?lang=zh-CN', null, []) === 'zh', 'Simplified Chinese URL');
+assert(detectLanguage('', null, ['zh-Hans-SG']) === 'zh', 'Simplified Chinese browser');
+assert(detectLanguage('', null, ['zh-Hant', 'en']) === 'en', 'Traditional Chinese is distinct');
+for (const [code, cat] of Object.entries({ ...MAINTAINED, ...partial })) {
   const missing = [...keys.keys()].filter((k) => !(k in cat));
   const stale = Object.keys(cat).filter((k) => !keys.has(k));
-  assert(!missing.length, `${code}: ${missing.length} untranslated string(s):\n${missing.slice(0, 30).map((k) => `  ${JSON.stringify(k)}  (${keys.get(k)})`).join('\n')}`);
+  if (code in MAINTAINED) assert(!missing.length, `${code}: ${missing.length} untranslated string(s):\n${missing.slice(0, 30).map((k) => `  ${JSON.stringify(k)}  (${keys.get(k)})`).join('\n')}`);
   assert(!stale.length, `${code}: ${stale.length} entr(ies) for text the app no longer has:\n${stale.slice(0, 30).map((k) => `  ${JSON.stringify(k)}`).join('\n')}`);
   const rules = new Intl.PluralRules(code);
   for (const [k, e] of Object.entries(cat)) {

@@ -18,9 +18,21 @@ export type Params = Record<string, string | number>;
 /** Languages the app offers, by native name. English is built in; the others load on demand. */
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: 'en', name: 'English' },
+  { code: 'es', name: 'Español (parcial)' },
+  { code: 'pt', name: 'Português do Brasil (parcial)' },
+  { code: 'hi', name: 'हिन्दी (आंशिक)' },
+  { code: 'id', name: 'Indonesia (sebagian)' },
+  { code: 'vi', name: 'Tiếng Việt (một phần)' },
+  { code: 'zh', name: '简体中文（部分）' },
   { code: 'ru', name: 'Русский' },
 ];
 const LOADERS: Record<string, () => Promise<{ default: Catalog }>> = {
+  es: () => import('./es'),
+  pt: () => import('./pt'),
+  hi: () => import('./hi'),
+  id: () => import('./id'),
+  vi: () => import('./vi'),
+  zh: () => import('./zh'),
   ru: () => import('./ru'),
 };
 
@@ -31,13 +43,18 @@ let rules = new Intl.PluralRules('en');
 
 /** The language: `?lang=` in the URL, else the one picked before, else the browser's, else English. */
 export function detectLanguage(search = typeof location !== 'undefined' ? location.search : '', stored?: string | null, browser?: readonly string[]): string {
-  const ok = (c: string | null | undefined) => (c && LANGUAGES.some((l) => l.code === c) ? c : undefined);
+  const ok = (c: string | null | undefined) => {
+    if (!c || /^zh-(hant|tw|hk|mo)/i.test(c)) return undefined;
+    const base = c.toLowerCase().split('-')[0];
+    return LANGUAGES.some(l => l.code === base) ? base : undefined;
+  };
   const fromUrl = ok(new URLSearchParams(search).get('lang')?.toLowerCase());
   if (fromUrl) return fromUrl;
   if (stored === undefined) { try { stored = localStorage.getItem(STORE_KEY); } catch { stored = null; } }
-  if (ok(stored)) return stored!;
+  const saved = ok(stored);
+  if (saved) return saved;
   for (const b of browser ?? (typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [])) {
-    const c = ok(b?.toLowerCase().split('-')[0]);
+    const c = ok(b);
     if (c) return c;
   }
   return 'en';
@@ -57,7 +74,7 @@ export function useCatalog(code: string, cat: Catalog) {
   current = code;
   table = cat;
   rules = new Intl.PluralRules(code);
-  if (typeof document !== 'undefined') document.documentElement.lang = code;
+  if (typeof document !== 'undefined') document.documentElement.lang = code === 'zh' ? 'zh-Hans' : code === 'pt' ? 'pt-BR' : code;
 }
 
 export const lang = () => current;
